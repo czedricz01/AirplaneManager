@@ -11,6 +11,7 @@ import type { Scenario } from '../data/scenarios';
 import type { OwnedAircraft } from '../components/MyFleetView';
 import type { ConfigOutput } from '../components/ConfigurePurchaseView';
 import { generateUniqueRegistration } from '../utils/registration';
+import { refitCabinCondition } from '../model/fleetMarket';
 
 export interface NewAircraftOptions {
   config: ConfigOutput;
@@ -100,4 +101,46 @@ export function startingFleet(scenario: Pick<Scenario, 'fleet' | 'hub' | 'startO
     }));
   }
   return planes;
+}
+
+/**
+ * One aircraft after a cabin refit: the new cabin, one more refit and a cabin
+ * condition that each refit restores less than the one before (90%, 80%, ...
+ * never under 30%; model, 8.13).
+ */
+export function refittedAircraft(plane: OwnedAircraft, config: ConfigOutput, baseInteriorPop: number, month: number): OwnedAircraft {
+  const refits = plane.refitsDone || 0;
+  return {
+    ...plane,
+    config,
+    baseInteriorPop,
+    refitsDone: refits + 1,
+    cabinInstalledAt: month,
+    conditionInterior: Math.min(100, refitCabinCondition(plane.conditionInterior, refits))
+  };
+}
+
+/**
+ * The same cabin fitted to several aircraft at once ("Renovate selected" in the
+ * fleet's type list). Returns the fleet after the refit and the aircraft before
+ * and after, for the trade log. Registrations not in the fleet are skipped.
+ */
+export function refitAircraft(
+  fleet: OwnedAircraft[],
+  registrations: readonly string[],
+  config: ConfigOutput,
+  baseInteriorPop: number,
+  month: number
+): { fleet: OwnedAircraft[]; before: OwnedAircraft[]; after: OwnedAircraft[] } {
+  const wanted = new Set(registrations);
+  const before: OwnedAircraft[] = [];
+  const after: OwnedAircraft[] = [];
+  const next = fleet.map(p => {
+    if (!wanted.has(p.registration)) return p;
+    const done = refittedAircraft(p, config, baseInteriorPop, month);
+    before.push(p);
+    after.push(done);
+    return done;
+  });
+  return { fleet: next, before, after };
 }

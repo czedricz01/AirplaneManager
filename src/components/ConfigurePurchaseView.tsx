@@ -81,6 +81,11 @@ interface Props {
   capital: number;
   currentDateOffset: number; // 0 = Jan 1960
   initialPlane?: OwnedAircraft | null;
+  /**
+   * A refit of several aircraft of the same type (selected in the fleet's type list): all get the cabin
+   * configured here. Includes `initialPlane`, whose cabin is the starting point. Absent = only `initialPlane`.
+   */
+  refitPlanes?: OwnedAircraft[];
   fleet?: OwnedAircraft[];
   onCancel: () => void;
   onConfirmPurchase: (
@@ -88,7 +93,9 @@ interface Props {
     quantity: number, 
     config: ConfigOutput,
     baseInteriorPop: number,
-    totalCost: number
+    totalCost: number,
+    /** The aircraft a refit covers; absent for a purchase. */
+    registrations?: string[]
   ) => void;
 }
 
@@ -262,8 +269,13 @@ const SeatBlock = React.memo(function SeatBlock({ count, cls, type, acClass }: S
   );
 });
 
-export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, initialPlane, fleet = [], onCancel, onConfirmPurchase }: Props) {
+export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, initialPlane, refitPlanes, fleet = [], onCancel, onConfirmPurchase }: Props) {
   const isRenovating = !!initialPlane;
+  // The aircraft this refit covers: the selected ones of the type, or just the one opened.
+  const refitRegs = initialPlane
+    ? (refitPlanes && refitPlanes.length > 0 ? refitPlanes.map(p => p.registration) : [initialPlane.registration])
+    : [];
+  const isBatchRefit = refitRegs.length > 1;
 
   const [quantity, setQuantity] = useState(1);
   const [showLoadConfig, setShowLoadConfig] = useState(false);
@@ -422,7 +434,9 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
     : 0;
 
   const unitPrice = quote.unitPrice;
-  const totalPrice = unitPrice * quantity;
+  // A refit's price depends only on the new cabin and the month, not on the aircraft (cabinQuote), so each of the
+  // selected aircraft costs the same.
+  const totalPrice = unitPrice * (isRenovating ? refitRegs.length : quantity);
   const canAfford = capital >= totalPrice;
 
   const pFirstRaw = ((firstSeats * quote.seatSpace.first) / TOTAL_SPACE) * 100;
@@ -567,7 +581,7 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
         hasMinimalServices
       } as any
     };
-    onConfirmPurchase(initialPlane || aircraft, quantity, output, baseInteriorPop, totalPrice);
+    onConfirmPurchase(initialPlane || aircraft, isRenovating ? refitRegs.length : quantity, output, baseInteriorPop, totalPrice, isRenovating ? refitRegs : undefined);
   };
 
   // Each class's details: seat type and pitch beside the soft product, or one
@@ -901,8 +915,15 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
           <div className="flex items-center gap-4">
             
             <h2 className="font-label text-base md:text-xl short:text-sm font-semibold text-ink short:whitespace-nowrap">
-              {isRenovating ? `Reconfigure / Renovate: ${initialPlane.registration}` : `Configure: ${aircraft.manufacturer} ${aircraft.type}`}
+              {isBatchRefit
+                ? `Reconfigure / Renovate: ${refitRegs.length} × ${aircraft.manufacturer} ${aircraft.type}`
+                : isRenovating ? `Reconfigure / Renovate: ${initialPlane.registration}` : `Configure: ${aircraft.manufacturer} ${aircraft.type}`}
             </h2>
+            {isBatchRefit && (
+              <span className="text-2xs text-muted" title={refitRegs.join(', ')}>
+                Same cabin for all; starting from {refitRegs[0]}
+              </span>
+            )}
           </div>
           <div className="font-label text-muted text-2xs md:text-xs tracking-label uppercase flex flex-wrap gap-x-4">
             <div>Type appeal: {formatNumber(quote.typeAppeal)}</div>
@@ -1290,7 +1311,7 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
               {/* Where the price comes from (SPEZIFIKATION 5.13, 8.12, 8.13). */}
               <div className="flex flex-col gap-1 border-t border-line pt-2">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-2xs font-label text-muted uppercase tracking-label">{isRenovating ? 'Refit price' : 'Unit price'}</span>
+                  <span className="text-2xs font-label text-muted uppercase tracking-label">{isBatchRefit ? 'Refit price per aircraft' : isRenovating ? 'Refit price' : 'Unit price'}</span>
                   <span className="text-ink font-semibold">{formatCurrency(unitPrice)}</span>
                 </div>
                 <Details summary="Price breakdown">
@@ -1340,7 +1361,7 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
           <div className="flex items-center gap-3 bar:hidden short:hidden">
              <div className="flex flex-col">
                <span className="text-2xs uppercase font-label tracking-label text-muted">
-                 {isRenovating ? 'Renovation Unit Cost' : 'Unit Price'}
+                 {isBatchRefit ? `Cost per aircraft (×${refitRegs.length})` : isRenovating ? 'Renovation Unit Cost' : 'Unit Price'}
                </span>
                <span className={`text-sm font-mono ${!canAfford ? 'text-accent' : ''}`}>
                  {formatCurrency(unitPrice)}
@@ -1392,7 +1413,7 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
               disabled={!canAfford || isOverbooked}
               className="bar:order-4 bar:flex-1 w-full md:w-auto short:w-auto bar:w-auto bg-accent text-on-accent font-semibold text-sm px-4 py-4 bar:py-2.5 short:py-2.5 rounded-sm hover:bg-ink transition-all transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-accent disabled:transform-none"
             >
-              {isRenovating ? 'CONFIRM RENOVATION' : 'CONFIRM PURCHASE'}
+              {isBatchRefit ? `RENOVATE ${refitRegs.length} AIRCRAFT` : isRenovating ? 'CONFIRM RENOVATION' : 'CONFIRM PURCHASE'}
             </button>
           </div>
         </div>

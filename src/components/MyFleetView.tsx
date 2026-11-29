@@ -2,7 +2,7 @@ import { clickOnKey } from '../lib/a11y';
 import { AirportLink, useEntityLinks } from './ui/EntityLink';
 import React, { useState, useMemo } from 'react';
 import { Aircraft } from '../data/aircraft';
-import { Search, ChevronDown, ChevronUp, LayoutGrid, List, Plane, Layers, MapPin, Wrench, ShieldAlert, Boxes, X, ChevronRight } from 'lucide-react';
+import { Search, ChevronDown, ChevronUp, LayoutGrid, List, Plane, Layers, MapPin, Wrench, ShieldAlert, Boxes, X, ChevronRight, Square, CheckSquare } from 'lucide-react';
 import { AircraftDetailsModal } from './AircraftDetailsModal';
 import { planeFigures, type PlaneFigures } from '../lib/modelFleet';
 import { InfoTooltip, GLOSSARY } from './InfoTooltip';
@@ -42,6 +42,8 @@ interface Props {
   /** Months since 01/1960, so the details modal can show a real aircraft age. */
   currentDateOffset?: number;
   onRenovate: (plane: OwnedAircraft) => void;
+  /** Refit several aircraft of one type with the same cabin (selected in the type list). */
+  onRenovateMany?: (planes: OwnedAircraft[]) => void;
   onSelectRoute?: (route: any) => void;
   onStartRoute?: (reg: string) => void;
   onSell?: (plane: OwnedAircraft) => void;
@@ -61,7 +63,7 @@ const NO_RESEARCH: readonly string[] = [];
 /** A model figure for a list: whole points; an aircraft without seats has none. */
 const points = (n: number) => (Number.isFinite(n) ? String(Math.round(n)) : '--');
 
-function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, onSelectRoute, onStartRoute, onSell, completedResearch = NO_RESEARCH, airlineCode = '', airportManagement, onReassignRoutes }: Props) {
+function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, onRenovateMany, onSelectRoute, onStartRoute, onSell, completedResearch = NO_RESEARCH, airlineCode = '', airportManagement, onReassignRoutes }: Props) {
   const [search, setSearch] = useState("");
   const [filterAlertsOnly, setFilterAlertsOnly] = useState(false);
   const [groupBy, setGroupBy] = useState<GroupBy>('family');
@@ -83,7 +85,18 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
     else setSelectedReg(plane ? plane.registration : null);
   };
   // Only the key is kept: the aircraft are read from the current fleet, so a sold or returned aircraft drops out.
-  const [selectedModelKey, setSelectedModelKey] = useState<string | null>(null);
+  const [selectedModelKey, setSelectedModelKeyRaw] = useState<string | null>(null);
+  // Aircraft ticked in the type list for a refit together; cleared when the list opens or closes.
+  const [refitPick, setRefitPick] = useState<ReadonlySet<string>>(() => new Set());
+  const setSelectedModelKey = (key: string | null) => {
+    setSelectedModelKeyRaw(key);
+    setRefitPick(new Set());
+  };
+  const toggleRefitPick = (reg: string) => setRefitPick(prev => {
+    const next = new Set(prev);
+    if (next.has(reg)) next.delete(reg); else next.add(reg);
+    return next;
+  });
 
   const isAlertCondition = (p: OwnedAircraft) => p.conditionInterior < 40 || p.conditionGeneral < 40;
 
@@ -236,6 +249,8 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
     }).sort((a, b) => b.count - a.count);
   }, [filteredAndSortedFleet, routesByAircraft, figuresByReg]);
   const selectedModel = selectedModelKey ? modelSummaries.find((m) => m.modelKey === selectedModelKey) ?? null : null;
+  // Only aircraft still in the list count (one sold meanwhile drops out), in the list's order.
+  const pickedPlanes = selectedModel ? selectedModel.items.filter(p => refitPick.has(p.registration)) : [];
 
   // Grouping logic for Grid / Table modes
   const groupedFleet = useMemo(() => {
@@ -887,6 +902,29 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                   <p className="text-xs text-muted">
                     Showing all {selectedModel.items.length} owned aircraft of this model
                   </p>
+                  {onRenovateMany && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-2xs font-semibold uppercase">
+                      <span className="text-muted">Select:</span>
+                      <button
+                        onClick={() => setRefitPick(new Set(selectedModel.items.map(p => p.registration)))}
+                        className="text-accent hover:text-ink"
+                      >
+                        All
+                      </button>
+                      <button
+                        onClick={() => setRefitPick(new Set(selectedModel.items.filter(isAlertCondition).map(p => p.registration)))}
+                        className="text-accent hover:text-ink"
+                      >
+                        Critical (&lt;40%)
+                      </button>
+                      <button
+                        onClick={() => setRefitPick(new Set())}
+                        className="text-accent hover:text-ink"
+                      >
+                        None
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
               <button
@@ -905,6 +943,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                   const figures = figuresOf(plane);
                   const totalPax = plane.config.first + plane.config.business + plane.config.premium + plane.config.economy;
                   const critical = isAlertCondition(plane);
+                  const picked = refitPick.has(plane.registration);
 
                   return (
                     <div
@@ -914,7 +953,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                         critical
                           ? 'bg-bad/10 border-bad/50 hover:border-bad'
                           : 'bg-ground/50 border-line hover:border-accent/60 hover:bg-raised'
-                      }`}
+                      } ${picked ? 'ring-2 ring-accent' : ''}`}
                     >
                       {critical && (
                         <div className="bg-bad/10 border border-bad/40 text-bad text-2xs font-semibold px-2 py-1 rounded-sm mb-2 flex items-center justify-between">
@@ -927,6 +966,20 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                       )}
 
                       <div className="flex items-center justify-between border-b border-line pb-2 mb-2">
+                        <div className="flex items-center gap-2">
+                        {onRenovateMany && (
+                          // Ticks the aircraft for "Renovate selected"; the rest of the card still opens the aircraft.
+                          <button
+                            role="checkbox"
+                            aria-checked={picked}
+                            aria-label={`Select ${plane.registration} for renovation`}
+                            onClick={(e) => { e.stopPropagation(); toggleRefitPick(plane.registration); }}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            className="p-1 -m-1 text-accent hover:text-ink"
+                          >
+                            {picked ? <CheckSquare size={18} /> : <Square size={18} />}
+                          </button>
+                        )}
                         <div>
                           <span className={`text-sm font-semibold block ${critical ? 'text-bad font-semibold' : 'text-accent'}`}>
                             {plane.registration}
@@ -934,6 +987,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                           <span className="text-2xs text-muted">
                             Hub: {plane.hubId ? <AirportLink id={plane.hubId} /> : 'Unassigned'}
                           </span>
+                        </div>
                         </div>
                         {assignedRoutes.length > 0 ? (
                           <span className="bg-surface text-ink border border-line text-2xs font-semibold px-2 py-0.5 rounded-sm uppercase">
@@ -980,7 +1034,22 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 bg-ground/60 border-t border-line flex justify-end">
+            <div className="p-3 bg-ground/60 border-t border-line flex flex-wrap items-center justify-end gap-2">
+              {onRenovateMany && (
+                <button
+                  onClick={() => {
+                    const planes = pickedPlanes;
+                    setSelectedModelKey(null);
+                    onRenovateMany(planes);
+                  }}
+                  disabled={pickedPlanes.length === 0}
+                  title={pickedPlanes.length === 0 ? 'Tick the aircraft to renovate first' : undefined}
+                  className="bg-accent text-on-accent font-semibold text-xs uppercase px-4 py-2 rounded-sm transition-colors hover:bg-ink disabled:opacity-50 disabled:hover:bg-accent flex items-center gap-1.5"
+                >
+                  <Wrench size={14} />
+                  Renovate selected ({pickedPlanes.length})
+                </button>
+              )}
               <button
                 onClick={() => setSelectedModelKey(null)}
                 className="bg-raised hover:bg-raised text-ink font-semibold text-xs uppercase px-4 py-2 rounded-sm transition-colors"
