@@ -82,12 +82,8 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
     if (plane && openAircraft) openAircraft(plane.registration);
     else setSelectedReg(plane ? plane.registration : null);
   };
-  const [selectedModel, setSelectedModel] = useState<{
-    modelKey: string;
-    manufacturer: string;
-    type: string;
-    items: OwnedAircraft[];
-  } | null>(null);
+  // Only the key is kept: the aircraft are read from the current fleet, so a sold or returned aircraft drops out.
+  const [selectedModelKey, setSelectedModelKey] = useState<string | null>(null);
 
   const isAlertCondition = (p: OwnedAircraft) => p.conditionInterior < 40 || p.conditionGeneral < 40;
 
@@ -239,6 +235,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
       };
     }).sort((a, b) => b.count - a.count);
   }, [filteredAndSortedFleet, routesByAircraft, figuresByReg]);
+  const selectedModel = selectedModelKey ? modelSummaries.find((m) => m.modelKey === selectedModelKey) ?? null : null;
 
   // Grouping logic for Grid / Table modes
   const groupedFleet = useMemo(() => {
@@ -471,7 +468,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                 return (
                   <div
                     key={m.modelKey} role="button" tabIndex={0} onKeyDown={clickOnKey}
-                    onClick={() => setSelectedModel({ modelKey: m.modelKey, manufacturer: m.manufacturer, type: m.type, items: m.items })}
+                    onClick={() => setSelectedModelKey(m.modelKey)}
                     className={`border rounded-sm overflow-hidden flex flex-col hover:border-accent transition-all duration-300 group cursor-pointer relative ${
                       hasAlert
                         ? 'bg-bad/10 border-bad/60'
@@ -893,7 +890,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                 </div>
               </div>
               <button
-                onClick={() => setSelectedModel(null)}
+                onClick={() => setSelectedModelKey(null)}
                 className="p-1.5 text-muted hover:text-ink hover:bg-raised rounded-sm transition-colors"
               >
                 <X size={20} />
@@ -985,7 +982,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
             {/* Modal Footer */}
             <div className="p-3 bg-ground/60 border-t border-line flex justify-end">
               <button
-                onClick={() => setSelectedModel(null)}
+                onClick={() => setSelectedModelKey(null)}
                 className="bg-raised hover:bg-raised text-ink font-semibold text-xs uppercase px-4 py-2 rounded-sm transition-colors"
               >
                 Close
