@@ -32,7 +32,8 @@ import { LazyFallback } from "./components/ui/LazyFallback";
 import { readJson, writeJson, readString, writeString, removeKey } from "./lib/safeStorage";
 import { AccountScopeContext } from "./lib/accountScope";
 import { syncAllPendingConfigs } from "./lib/configStore";
-import { applyManagementUnlock } from "./lib/financeUtils";
+import { applyManagementUnlock, SLOT_CAPEX_LABEL } from "./lib/financeUtils";
+import type { SlotSalePlan } from "./lib/slotClearance";
 import { regionsServed } from "./lib/chronicle";
 import { type Edition } from "./lib/newspaper";
 import {
@@ -1967,6 +1968,14 @@ export default function App() {
     );
   };
 
+  /** "Sell unused slots" in the airport list: stores the airports after the sale and books the proceeds at once. */
+  const handleSellUnusedSlots = React.useCallback((plan: SlotSalePlan) => {
+    if (plan.lines.length === 0) return;
+    setAirportManagement(plan.airportManagement);
+    spend(-plan.total, SLOT_CAPEX_LABEL);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleDeleteRoute = React.useCallback((id: string) => setRoutes(prev => prev.filter(r => r.id !== id)), []);
   const handleClearExternalRoute = React.useCallback(() => setExternalSelectedRoute(null), []);
 
@@ -2567,6 +2576,10 @@ export default function App() {
                           airportManagement={airportManagement}
                           pricing={airportPricing}
                           airportLock={airportRankGate}
+                          routes={routes}
+                          fleet={fleet}
+                          fullPricing={airportPricing}
+                          onSellSlots={handleSellUnusedSlots}
                         />
                       </React.Suspense>
                     </ViewFrame>

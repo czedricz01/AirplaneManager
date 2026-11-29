@@ -7,11 +7,15 @@ import { Airport, getAirportStats } from '../data/airports';
 // entirely, so the demand column disagreed with what routes actually earned.
 import { airports } from '../data/airportRegistry';
 
-import { Search, ChevronDown, ChevronUp, Lock } from 'lucide-react';
+import { Search, ChevronDown, ChevronUp, Lock, Coins, Check } from 'lucide-react';
 import { ViewHeader } from './ui/ViewHeader';
 import { TableScrollContainer, Table, Thead, Th, Td } from './ui/Table';
+import { Button } from './ui/Button';
+import { Modal } from './ui/Modal';
 import { slotCapacity, type AirportPricing } from '../lib/modelAirport';
-import { formatNumber } from '../lib/format';
+import { formatCurrency, formatNumber } from '../lib/format';
+import { planUnusedSlotSale, type SlotSalePlan } from '../lib/slotClearance';
+import type { SimulatedRoute } from '../lib/gameTypes';
 
 type SortField = 'id' | 'name' | 'business' | 'tourism' | 'level' | 'maxIcaoCode';
 type SortDir = 'asc' | 'desc';
@@ -24,9 +28,70 @@ interface Props {
   pricing: Pick<AirportPricing, 'rivalSlots'>;
   /** Why an airport is closed at the airline's rank, or null when it is open; see airportAccess.ts. */
   airportLock?: (airport: Airport) => string | null;
+  /** For "Sell unused slots": the timetable decides which slots are in use. Without `onSellSlots` no button. */
+  routes?: readonly SimulatedRoute[];
+  fleet?: readonly { registration: string; class: string }[];
+  fullPricing?: AirportPricing;
+  /** Stores the airports after the sale and books the money. */
+  onSellSlots?: (plan: SlotSalePlan) => void;
 }
 
-function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pricing, airportLock }: Props) {
+const SLOT_KIND_LABEL = { regional: 'Regional', narrowbody: 'Narrowbody', widebody: 'Widebody' } as const;
+
+/** The lines of a slot sale as a small table. */
+function SlotSaleTable({ plan }: { plan: SlotSalePlan }) {
+  return (
+    <table className="w-full text-xs">
+      <thead>
+        <tr className="text-2xs font-label uppercase tracking-label text-muted text-left border-b border-line">
+          <th className="py-1.5 pr-2">Airport</th>
+          <th className="py-1.5 pr-2">Class</th>
+          <th className="py-1.5 pr-2 text-right">Sold</th>
+          <th className="py-1.5 pr-2 text-right">Kept (in use)</th>
+          <th className="py-1.5 text-right">Proceeds</th>
+        </tr>
+      </thead>
+      <tbody>
+        {plan.lines.map(l => (
+          <tr key={`${l.airportId}-${l.kind}`} className="border-b border-line/60">
+            <td className="py-1.5 pr-2 font-mono text-ink">{l.airportId}</td>
+            <td className="py-1.5 pr-2">{SLOT_KIND_LABEL[l.kind]}</td>
+            <td className="py-1.5 pr-2 text-right font-mono">{formatNumber(l.count)}</td>
+            <td className="py-1.5 pr-2 text-right font-mono text-muted">{formatNumber(l.kept)}</td>
+            <td className="py-1.5 text-right font-mono">{formatCurrency(l.total)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr className="font-semibold">
+          <td className="pt-2" colSpan={2}>Total</td>
+          <td className="pt-2 text-right font-mono">{formatNumber(plan.slots)}</td>
+          <td />
+          <td className="pt-2 text-right font-mono">{formatCurrency(plan.total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  );
+}
+
+function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pricing, airportLock, routes, fleet, fullPricing, onSellSlots }: Props) {
+  // The sale: first a preview to confirm, then what was sold.
+  const [salePreview, setSalePreview] = useState<SlotSalePlan | null>(null);
+  const [saleDone, setSaleDone] = useState<SlotSalePlan | null>(null);
+  const canSell = !!(onSellSlots && routes && fleet && fullPricing);
+  const openSalePreview = () => {
+    if (!canSell) return;
+    setSalePreview(planUnusedSlotSale(airportManagement, routes!, fleet!, fullPricing!));
+  };
+  const confirmSale = () => {
+    if (!salePreview || !canSell) return;
+    // Worked out again on the current state, in case something changed while the preview was open.
+    const plan = planUnusedSlotSale(airportManagement, routes!, fleet!, fullPricing!);
+    if (plan.lines.length > 0) onSellSlots!(plan);
+    setSalePreview(null);
+    setSaleDone(plan);
+  };
+
   const [search, setSearch] = useState("");
   const [icaoFilter, setIcaoFilter] = useState<string>("All");
   const [sortField, setSortField] = useState<SortField>('id');
@@ -136,6 +201,17 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
         title="Airports"
         right={
           <div className="flex gap-2 md:gap-4 items-center">
+            {canSell && (
+              <Button
+                icon={<Coins size={14} />}
+                onClick={openSalePreview}
+                title="Sell every slot your timetable does not use, at every airport"
+                className="shrink-0"
+              >
+                <span className="hidden md:inline">Sell unused slots</span>
+                <span className="md:hidden">Sell slots</span>
+              </Button>
+            )}
             <div className="relative w-32 md:w-40 shrink-0">
               <select
                 value={icaoFilter}
@@ -228,6 +304,57 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
           </tbody>
         </Table>
       </TableScrollContainer>
+
+      {salePreview && (
+        <Modal
+          open
+          onClose={() => setSalePreview(null)}
+          size="xl"
+          title="Sell unused slots"
+          icon={<Coins size={18} />}
+          footer={salePreview.lines.length > 0 ? (
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setSalePreview(null)}>Cancel</Button>
+              <Button variant="primary" onClick={confirmSale}>Sell {formatNumber(salePreview.slots)} slots for {formatCurrency(salePreview.total)}</Button>
+            </div>
+          ) : undefined}
+        >
+          {salePreview.lines.length === 0 ? (
+            <p className="text-sm text-muted">Every slot you own is used by your timetable. There is nothing to sell.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-2xs text-muted leading-relaxed">
+                These slots are not used by any of your flights. They are sold at today's resale price; stands above
+                the new slot count go with them. Slots in use stay.
+              </p>
+              <SlotSaleTable plan={salePreview} />
+            </div>
+          )}
+        </Modal>
+      )}
+
+      {saleDone && (
+        <Modal
+          open
+          onClose={() => setSaleDone(null)}
+          size="xl"
+          title="Slots sold"
+          icon={<Check size={18} />}
+          footer={<div className="flex justify-end"><Button variant="primary" onClick={() => setSaleDone(null)}>OK</Button></div>}
+        >
+          {saleDone.lines.length === 0 ? (
+            <p className="text-sm text-muted">Nothing was sold: all your slots are in use now.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm">
+                You sold {formatNumber(saleDone.slots)} slots at {new Set(saleDone.lines.map(l => l.airportId)).size} airports
+                for {formatCurrency(saleDone.total)}.
+              </p>
+              <SlotSaleTable plan={saleDone} />
+            </div>
+          )}
+        </Modal>
+      )}
     </div>
   );
 }
