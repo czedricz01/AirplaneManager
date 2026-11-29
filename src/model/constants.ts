@@ -826,6 +826,18 @@ export const BEST_FARE_COARSE_STEP = 0.01;
 /** Schrittweite der feinen Suche um den besten groben Punkt (± `BEST_FARE_COARSE_STEP`). SPEZIFIKATION 4.10. */
 export const BEST_FARE_FINE_STEP = 0.001;
 
+/**
+ * Bester Preis im Netz (`localBestFareRatio`, E118): Schrittweite der groben Suche ab dem Startpunkt. Ein Punkt der
+ * Netz-Rechnung kostet ein Vielfaches der Rechnung einer Strecke, daher größer als `BEST_FARE_COARSE_STEP`.
+ */
+export const NETWORK_FARE_STEP = 0.05;
+
+/** So viele grobe Schritte ohne neuen Bestwert, dann endet die Suche in dieser Richtung (E118). */
+export const NETWORK_FARE_PATIENCE = 3;
+
+/** Goldener Schnitt (√5 − 1) / 2 ≈ 0,618 für die feine Suche von `localBestFareRatio` (E118). */
+export const GOLDEN_SECTION = (Math.sqrt(5) - 1) / 2;
+
 // ---------------------------------------------------------------------------
 // 5.1 Kosten-Faktoren der Gesellschaft
 // ---------------------------------------------------------------------------

@@ -14,6 +14,7 @@ import type { OwnedAircraft } from './MyFleetView';
 import { ViewHeader } from './ui/ViewHeader';
 import { TableScrollContainer, Table, Thead, Th, Td } from './ui/Table';
 import { Button } from './ui/Button';
+import { AutoAdjustFares, type FaresByRoute } from './AutoAdjustFares';
 
 const CABIN_CLASSES = ['economy', 'premium', 'business', 'first'] as const;
 
@@ -55,6 +56,8 @@ interface Props {
   onEditCabinServices?: (routeId: string) => void;
   onEditFinancials?: (routeId: string) => void;
   onUpdatePricing?: (routeId: string, pricing: Record<string, number>) => void;
+  /** Stores new fares of many routes at once ("Auto adjust fares"); they apply from next month. */
+  onUpdatePricingMany?: (fares: FaresByRoute) => void;
   /**
    * This month's figures per route id from the model (docs/neubau 4.5c): the month close's own calculation, so the
    * list shows what the close will book (R2).
@@ -229,7 +232,7 @@ const RouteRow = React.memo(function RouteRow({
 function RoutesViewImpl({
   routes, fleet, routeProfits, initialAirportFilter = "", onPlanRoute, onDeleteRoute, 
   externalSelectedRoute, onClearExternalSelectedRoute, onReassignAircraft,
-  onEditSchedule, onEditCabinServices, onEditFinancials, onUpdatePricing, routeMonths, routeTransfers, model, airportManagement,
+  onEditSchedule, onEditCabinServices, onEditFinancials, onUpdatePricing, onUpdatePricingMany, routeMonths, routeTransfers, model, airportManagement,
   currentYear, currentMonth, rivalOffers = [], cancellations, airlineCode = ''
 }: Props) {
   const [search, setSearch] = useState("");
@@ -348,6 +351,12 @@ function RoutesViewImpl({
           </div>
         }
       />
+
+      {onUpdatePricingMany && routes.length > 0 && (
+        <div className="mb-2 short:mb-1">
+          <AutoAdjustFares routes={routes} model={model} onApply={onUpdatePricingMany} />
+        </div>
+      )}
 
       <TableScrollContainer>
         {/* A phone held upright gets a list: each row is the city pair with a

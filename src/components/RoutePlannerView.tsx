@@ -58,7 +58,7 @@ import type { CabinClass, DeskType } from '../model/constants';
 import { clampFareRatio } from '../model/fare';
 import { CLASS_LABEL } from '../model/glossary';
 import { logWarn } from '../lib/debugLog';
-import { plannedSatisfaction, pricesAtLevel, routeBestFares, routeForecast, routeMarket, routeMarketFares, type PlannedRoute, type PlannerModel, type RouteForecast } from '../lib/modelRoute';
+import { plannedNetwork, plannedSatisfaction, pricesAtLevel, routeBestFares, routeForecast, routeMarket, routeMarketFares, type PlannedRoute, type PlannerModel, type RouteForecast } from '../lib/modelRoute';
 import { planeFigures } from '../lib/modelFleet';
 import type { ClassSatisfactionDetail, RouteSatisfactionDetail } from '../model/monthClose';
 import { deskLoad, routeSatisfaction as routeSatisfactionMean, satisfactionFactor } from '../model/satisfaction';
@@ -1028,6 +1028,21 @@ function RoutePlannerInner({
     // The prices are left out on purpose (see above).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, step, plannedRoute?.route.origin, plannedRoute?.route.destination, plannedRoute?.route.aircraft, schedule, classConfigs, plannedRoute?.isNew]);
+
+  /**
+   * The weekly result of the whole network with connecting passengers (E118), only with a transfer hub: what "Set best
+   * fares" maximises there. Deferred, as it reworks every route of the network.
+   */
+  const deferredRoute = React.useDeferredValue(plannedRoute);
+  const network = useMemo(() => {
+    if (!model || !deferredRoute || step < 4) return null;
+    try {
+      return plannedNetwork(model.state, deferredRoute);
+    } catch (error) {
+      logWarn('planner', 'The model could not rate the network with this route', error);
+      return null;
+    }
+  }, [model, deferredRoute, step]);
 
   /** Cabins with seats on the chosen aircraft. */
   const seatClasses = useMemo(
@@ -3288,6 +3303,24 @@ function RoutePlannerInner({
                              <InfoTooltip size={10} {...GLOSSARY.loadFactor} />
                            </span>
                         </div>
+                        {network && (
+                          <div className="space-y-1 text-2xs mb-2">
+                            <p className="text-muted leading-snug">
+                              The figures above count this route's own passengers. Connecting passengers who change
+                              planes at your hubs fill free seats as well:
+                            </p>
+                            <div className="flex justify-between gap-2" title="This route with the connecting passengers on it: their share of the fare and their costs. Per week once the route has ramped up.">
+                              <span className="text-muted">
+                                This route with connecting passengers ({formatNumber(Math.round(network.routeTransferPassengers))} / wk, {Math.round(network.routeLoadFactor * 100)}% LF)
+                              </span>
+                              <span className={`font-mono ${network.routeResult >= 0 ? 'text-ink' : 'text-bad'}`}>{formatSignedCurrency(network.routeResult)}</span>
+                            </div>
+                            <div className="flex justify-between gap-2" title="Every route of yours, with connecting passengers: what Set best fares makes as large as it can. Per week once this route has ramped up.">
+                              <span className="text-muted">All your routes</span>
+                              <span className={`font-mono ${network.weeklyResult >= 0 ? 'text-ink' : 'text-bad'}`}>{formatSignedCurrency(network.weeklyResult)}</span>
+                            </div>
+                          </div>
+                        )}
                         <Details summary="Other cases">
                         <div className="space-y-1 text-2xs">
                            <div className="flex justify-between">
@@ -3400,7 +3433,10 @@ function RoutePlannerInner({
                                   The notch is break-even at the load you can expect at your current fares, the thin tick
                                   break-even with every seat sold, the lowest that could ever work. The green tick is the
                                   market fare; the white tick on each cabin below is its best fare, the one that earns the
-                                  most in that cabin with everything else as it is.
+                                  most in that cabin with everything else as it is. With a transfer hub it is the fare
+                                  that earns your whole network the most: seats a higher fare leaves free go to connecting
+                                  passengers, who also fill your other flights, so it can sit above the fare that fills
+                                  the cabin with passengers of this route alone.
                                 </p>
                               </Details>
                            </div>
@@ -3437,7 +3473,7 @@ function RoutePlannerInner({
                                         )}
                                      </div>
                                      <div className="flex flex-col items-end">
-                                        <span className="text-2xl font-mono text-ink font-semibold">${currentPrice}</span>
+                                        <span className="text-2xl font-mono text-ink font-semibold">${formatNumber(Math.round(currentPrice))}</span>
                                         {classFare > 0 && (
                                           <span className="text-2xs font-mono text-good mt-1">Market fare ${Math.round(classFare)} · {vsMarketText(currentPrice / classFare - 1)}</span>
                                         )}

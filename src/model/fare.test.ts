@@ -31,6 +31,7 @@ import {
   fareVsMarket,
   fullAircraftRevenue,
   loadFactor,
+  localBestFareRatio,
   marketFare,
   marketFares,
   monthlyRevenue,
@@ -408,6 +409,25 @@ describe('Abschnitt 4.10 Bester Preis', () => {
     assert.equal(capped, FARE_RATIO_MAX);
     const r = bestFare(referenceMarket(800)).fareRatio;
     assertClose(r * 1000, Math.round(r * 1000), 1e-6);
+  });
+
+  it('4.10, E118: localBestFareRatio findet den Gipfel von jedem Startpunkt, auf 0,001 genau, mit wenigen Punkten', () => {
+    // Gewinn steigt bis zur Sitz-Grenze (100 Plätze), danach fällt er: Gipfel bei √3 ≈ 1,732.
+    const capped = (r: number) => Math.min(100, 300 * r ** -2) * r;
+    for (const start of [0.3, 1, 1.732, 3.5]) {
+      let points = 0;
+      const r = localBestFareRatio((x) => (points++, capped(x)), start);
+      assertClose(r, 1.732, 0.0011, `Start ${start}`);
+      assert.ok(points < 80, `${points} Punkte`);
+    }
+    const smooth = localBestFareRatio((r) => -((r - 1.537) ** 2), 1);
+    assertClose(smooth, 1.537, 1e-9);
+  });
+
+  it('4.10, E118: localBestFareRatio bleibt im zulässigen Bereich; bei Gleichstand der niedrigere Preis', () => {
+    assert.equal(localBestFareRatio((r) => r, 1), FARE_RATIO_MAX);
+    assert.equal(localBestFareRatio(() => 0, 2), FARE_RATIO_MIN);
+    assert.equal(localBestFareRatio((r) => -r, Number.NaN), FARE_RATIO_MIN);
   });
 
   it('4.10: nur die gewählte Strecke ändert ihren Preis; Fluggäste nach Sitzen verteilt', () => {

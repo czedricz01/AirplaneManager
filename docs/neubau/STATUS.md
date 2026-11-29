@@ -8,6 +8,24 @@ Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03 statt 1,05 sicherer i
 
 Offen: nichts.
 
+Stand: 29.11.2026 · Wunsch im Chat (kein Paket, E118): „Best fare“ geprüft und Knopf „Auto adjust fares“. Befund:
+Der alte beste Preis (4.10) rechnete richtig, zählte aber nur Direktgäste und füllte die Flugzeuge mit ihnen; freie
+Sitze bringen Umsteiger, die auch die Zubringer füllen (FRA–BLQ im Spieltest 1995: alt 1,17 × Markt, netzbest 1,57,
++52 700 $/Woche fürs Netz). Neu: `networkPricer` (`src/model/monthClose.ts`, gleiche Rechnung wie der Abschluss,
+geprüft auf Abweichung 0), Suche `localBestFareRatio` (`src/model/fare.ts`); Planer „Set best fares“ rechnet mit Netz
+und zeigt die Strecke mit Umsteigern und alle Strecken; „Auto adjust fares“ in der Streckenliste
+(`src/components/AutoAdjustFares.tsx`, `networkFareAdjuster` in `src/lib/modelRoute.ts`) setzt alle Strecken
+nacheinander für den nächsten Monat, mit Undo. `monthOperations` in zwei Teile geteilt und schneller (gleiches
+Ergebnis, byte-gleich geprüft). Sechs Abschlüsse mit KI: Kasse +1,05 Mio. $ gegenüber dem alten besten Preis jeden
+Monat. Rechenzeit im Browser: 56 Strecken 1,9 s; im Skript 110 Strecken etwa 14 s. KI und Spieltest-Strategie „best“
+unverändert (nur Direktgäste). Tests: 1 290 grün, Lint ohne Fehler. Im Browser geprüft (Knopf, Undo, Planer
+FRA–BLQ, Handy-Breite).
+
+Offen aus diesem Stand: (a) `SPEZIFIKATION.md` 4.12 nennt die Planer-Hauptzahl „mit Umsteigern“, der Code
+(`plannerState`) rechnet sie ohne; der Planer zeigt Umsteiger jetzt in eigenen Zeilen. Angleichen oder Text ändern?
+(b) Soll die KI (7.6) oder eine Spieltest-Strategie den Netz-Preis nutzen? Ändert die Balance, nur mit Spieltest.
+(c) Rechenzeit großer Netze (über 100 Strecken) im Browser messen.
+
 Stand: 29.11.2026 · Wünsche im Chat (Oberfläche, kein Paket, E114–E117): (1) Codes als Links
 (`src/components/ui/EntityLink.tsx`): Flughafen, Flugnummer, Kennzeichen, KI-Airline; Flughafenseite zeigt „Your routes
 here“. (2) Ein Dialog „Change aircraft“ (`src/components/AircraftReassign.tsx`): Strecken per Häkchen, gemeinsame

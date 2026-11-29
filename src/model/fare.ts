@@ -15,6 +15,8 @@ import { atCost, clamp } from './basics';
 import {
   BEST_FARE_COARSE_STEP,
   BEST_FARE_FINE_STEP,
+  NETWORK_FARE_PATIENCE,
+  NETWORK_FARE_STEP,
   CABIN_CLASSES,
   CLASS_FARE_RATIO_BASE,
   CLASS_FARE_RATIO_SLOPE,
@@ -23,6 +25,7 @@ import {
   FARE_RATIO_DEFAULT,
   FARE_RATIO_MAX,
   FARE_RATIO_MIN,
+  GOLDEN_SECTION,
   REFERENCE_SPEED,
   FARE_TIME_FACTOR,
   WEEKS_PER_MONTH,
@@ -308,6 +311,57 @@ export function bestFareRatio(
     }
   }
   return best;
+}
+
+/**
+ * Preisniveau mit dem größten `profitAt` für Kurven, deren Punkte teuer sind (Netz-Rechnung mit Umsteigern, E118):
+ * vom Startpunkt aus in beide Richtungen in Schritten von `NETWORK_FARE_STEP`, bis `NETWORK_FARE_PATIENCE` Schritte in
+ * Folge keinen neuen Bestwert bringen; dann Goldener Schnitt um den besten Punkt (± ein Schritt) auf
+ * `BEST_FARE_FINE_STEP` genau. Bei Gleichstand der niedrigere Preis. Etwa 20 Punkte statt rund 400 bei `bestFareRatio`;
+ * findet das Maximum, wenn die Kurve um den Startpunkt nur einen Gipfel hat (Gewinn steigt bis zur Sitz-Grenze, fällt
+ * danach). SPEZIFIKATION 4.10.
+ */
+export function localBestFareRatio(profitAt: (fareRatio: number) => number, start: number): number {
+  // Ganzzahlige Tausendstel, damit sich keine Rundungsfehler aufaddieren und jeder Punkt nur einmal gerechnet wird.
+  const unit = BEST_FARE_FINE_STEP;
+  const lo = Math.round(FARE_RATIO_MIN / unit);
+  const hi = Math.round(FARE_RATIO_MAX / unit);
+  const step = Math.round(NETWORK_FARE_STEP / unit);
+  const seen = new Map<number, number>();
+  const value = (k: number) => {
+    let v = seen.get(k);
+    if (v === undefined) {
+      v = profitAt(k * unit);
+      seen.set(k, v);
+    }
+    return v;
+  };
+  const better = (a: number, b: number) => value(a) > value(b) || (value(a) === value(b) && a < b);
+
+  let best = Math.min(hi, Math.max(lo, Math.round(clampFareRatio(Number.isFinite(start) ? start : 1) / unit)));
+  for (const direction of [1, -1]) {
+    let misses = 0;
+    for (let k = best + direction * step; k >= lo && k <= hi && misses < NETWORK_FARE_PATIENCE; k += direction * step) {
+      if (better(k, best)) {
+        best = k;
+        misses = 0;
+      } else misses++;
+    }
+  }
+
+  // Goldener Schnitt in [best − step, best + step].
+  let a = Math.max(lo, best - step);
+  let b = Math.min(hi, best + step);
+  for (;;) {
+    const d = Math.round(GOLDEN_SECTION * (b - a));
+    const m1 = b - d;
+    const m2 = a + d;
+    if (m1 >= m2) break;
+    if (better(m2, m1)) a = m1;
+    else b = m2;
+  }
+  for (let k = a; k <= b; k++) if (better(k, best)) best = k;
+  return best * unit;
 }
 
 /** Der Markt einer Klasse, wie ihn `routeClassPassengers` und `bestFare` brauchen. */

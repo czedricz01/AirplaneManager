@@ -1202,7 +1202,7 @@ Marktpreis Start–Ziel × 0,9 ─► Umsteiger-Tarif ─► Umsteiger (3.13) �
   - `directPax` aus `marketSplit` (3.11) mit **allen** Angeboten des Markts, Anlauf = 1 (volle Nachfrage),
     Sitz-Grenze und Überlauf eingeschlossen;
   - Preise der anderen Klassen, der eigenen anderen Strecken und aller Rivalen bleiben fest (keine Reaktion);
-  - Umsteiger bleiben außen vor (Näherung; die Hauptzahl 4.12 rechnet sie mit).
+  - Umsteiger bleiben außen vor (Näherung; mit Drehkreuz zählt der Planer sie seit E118, siehe unten).
 - Suche: Gitter über `fareRatio` in Schritten von 0,01, dann um den besten Gitterpunkt ± 0,01 in Schritten
   von 0,001. Bei Gleichstand der niedrigere Preis. Ergebnis ist damit eindeutig und für Planer und KI gleich.
 - Was herauskommt (folgt aus 3.9.2, Test):
@@ -1217,6 +1217,23 @@ Marktpreis Start–Ziel × 0,9 ─► Umsteiger-Tarif ─► Umsteiger (3.13) �
   sinken die Preise weiter (Preiskampf). Mit knappen Sitzen bleibt Economy fest über der Gewinnschwelle;
   kleine Klassen (Premium) können seit E97 zwischen Unterbieten und Hochsetzen springen (Spieltest 5.4).
 - Anzeige: Planer je Klasse „Best fare“ als Marke am Preisregler und Knopf „Set best fares“ (4.5).
+- **Mit Netz (E118):** Hat die Gesellschaft ein Drehkreuz (beim Spieler immer), zählt im Planer statt
+  `directPax × (Preis − costPerPassenger)` das Ergebnis aller eigenen Strecken je Woche **mit Umsteigern**
+  (3.13, 4.8, 5.8), aus derselben Rechnung wie der Abschluss (`networkPricer`, R2): Preise ab X+1, ohne
+  Störungen, Rivalen fest, die Strecke nach dem Anlauf. Je Preisniveau ändern sich nur die Aufteilung des
+  eigenen Paars in dieser Klasse sowie Umsteiger und Kosten der Gesellschaft; der Umsteiger-Wunsch hängt nicht
+  vom Preis ab (Verbindungen zahlen `transferFare` auf Paaren, die die Gesellschaft nicht direkt bedient).
+  Ein höherer Preis gibt Sitze frei, auf die Umsteiger kommen; daher liegt der Netz-Preis nie unter dem für
+  Direktgäste (Umsteiger-Gewinn steigt mit freien Sitzen). Suche `localBestFareRatio`: ab dem besten Preis für
+  Direktgäste in Schritten von `NETWORK_FARE_STEP` = 0,05 in beide Richtungen, bis `NETWORK_FARE_PATIENCE` = 3
+  Schritte keinen neuen Bestwert bringen; dann Goldener Schnitt (± ein Schritt) auf 0,001; bei Gleichstand der
+  niedrigere Preis.
+- **„Auto adjust fares“ (E118):** Streckenliste. Alle Strecken nacheinander in Id-Reihenfolge, jede Klasse mit
+  den schon gesetzten (auf ganze Dollar gerundeten) Preisen der vorigen; Start der Suche ist der eingestellte
+  Preis. Gerechnet für den **nächsten Monat**, in dem die Preise gelten: Alter aller Strecken + 1 (Anlauf 3.12).
+  Nacheinander, weil einzeln gegen denselben Stand gesetzte Netz-Preise dieselben freien Zubringer-Sitze
+  mehrfach zählen.
+- KI-Preise (7.6) und Spieltest-Strategie „best“ nutzen weiter den Preis für Direktgäste.
 
 ### 4.11 Gewinnschwelle (Code-Name: `breakEvenFareLevel`)
 - Bedeutung: Welches Preisniveau (für alle Klassen gleich, wie „Adjust All“) die Kosten einer Strecke bei
