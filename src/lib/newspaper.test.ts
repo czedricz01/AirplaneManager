@@ -86,34 +86,35 @@ test('a strike called in a month with bigger news still makes the paper', () => 
 test('a scenario decided at the close makes the front page, won or lost', () => {
   const won = buildEdition(quiet({ scenario: { title: 'Jet Age', won: true, reason: 'Every goal met in 01/1975.' } }));
   assert.equal(won.kind, 'scenario');
-  assert.equal(won.headline, 'Neo Airlines Triumphs: Jet Age Mission Accomplished');
+  assert.match(won.headline, /Neo Airlines/);
+  assert.match(won.headline, /Jet Age/);
   assert.equal(won.subhead, 'Every goal met in 01/1975.');
   const lost = buildEdition(quiet({ scenario: { title: 'Oil Shock', won: false, reason: 'Capital fell below $0 at the end of 01/1975.' } }));
-  assert.equal(lost.headline, 'Neo Airlines Falls Short: Oil Shock Ends in Failure');
+  assert.match(lost.headline, /Oil Shock/);
   assert.match(lost.lead, /The Oil Shock challenge is over for Neo Airlines/);
 });
 
 test('front-page stories name what happened', () => {
   const crisis = buildEdition(quiet({ eventsStarted: [oil] }));
-  assert.equal(crisis.headline, '1973 Oil Crisis Rocks the Airline Industry');
+  assert.match(crisis.headline, /^(1973 Oil Crisis|Airlines Reel as 1973 Oil Crisis)/);
   assert.match(crisis.subhead, /Demand −10%, fuel \+100%/);
   assert.equal(crisis.date, 'February 1975');
   assert.equal(crisis.issue, 'Vol. 16 · No. 2');
   assert.equal(crisis.price, '25¢');
 
-  assert.equal(buildEdition(quiet({ strike: { morale: 28.4 } })).headline, 'Neo Airlines Grounded as Staff Walk Out');
+  assert.match(buildEdition(quiet({ strike: { morale: 28.4 } })).headline, /Neo Airlines/);
   assert.equal(buildEdition(quiet({ disruptions: [{ ...defect, cancelShare: 0.1 }] })).kind, 'filler', 'a small disruption is no front-page news');
   assert.equal(buildEdition(quiet({ disruptions: [{ kind: 'airport-strike', title: 'Airport strike at CDG', text: 'x', cancelShare: 0.3, ref: 'CDG' }] })).headline,
     'Airport Strike at CDG Snarls Neo Airlines Schedule');
 
   const loss = buildEdition(quiet({ report: { totalProfit: -2e6, routeRevenues: 1e6 }, profitHistory: [5e5, -1e6, 2e5, 3e5, 1e5, 0] }));
   assert.equal(loss.kind, 'record');
-  assert.equal(loss.headline, 'Neo Airlines Posts Its Worst Month Yet');
+  assert.match(loss.headline, /Neo Airlines/);
   assert.equal(buildEdition(quiet({ report: { totalProfit: -2e6, routeRevenues: 1e6 }, profitHistory: [-3e6] })).kind, 'filler', 'not with too little history');
 
   const names: Record<string, string> = { FRA: 'Frankfurt', JFK: 'New York', ORD: 'Chicago' };
   const rival = buildEdition(quiet({ rivalMoves: [expansion, { ...expansion, airline: 'Air France', code: 'AF', hub: 'CDG', destinations: ['JFK'], count: 1 }], airportName: id => names[id] || id }));
-  assert.equal(rival.headline, 'Lufthansa Spreads Its Wings', 'the bigger expansion');
+  assert.match(rival.headline, /^Lufthansa (Spreads|on the March|Goes on)/, 'the bigger expansion');
   assert.match(rival.lead, /New York and Chicago/);
   const watch = rival.columns.find(c => c.title === 'Rival watch')!;
   assert.equal(watch.body, 'Air France adds New York to its CDG network.');
@@ -176,4 +177,39 @@ test('rival moves compare the airlines before and after their turn', () => {
     ['Zulu', 'folded', [], 0]
   ]);
   assert.deepEqual(rivalMoves(after, after), []);
+});
+
+test('the wording varies from month to month but not between two prints of one month', () => {
+  const strike = (offset: number) => buildEdition(quiet({ offset, strike: { morale: 20 } })).headline;
+  const headlines = new Set(Array.from({ length: 24 }, (_, i) => strike(180 + i)));
+  assert.ok(headlines.size >= 3, `only ${headlines.size} wordings in two years`);
+  assert.equal(strike(200), strike(200));
+});
+
+test('letters, quote, ads, weather and the numbers box', () => {
+  const paper = buildEdition(quiet({
+    offset: 186, // July 1975: summer in the north
+    report: {
+      totalProfit: 1_000_000, routeRevenues: 8_000_000, reputation: 75,
+      routes: [
+        { name: 'FRA–LHR', profit: 400_000, paxPerWeek: 950, capacity: 1000 },
+        { name: 'FRA–CDG', profit: -50_000, paxPerWeek: 960, capacity: 1000 },
+      ],
+    },
+    ranking: [{ name: 'Neo Airlines', capital: 5e7, you: true }, { name: 'Lufthansa', capital: 9e7 }, { name: 'Alitalia', capital: 2e7 }],
+    homeAirport: 'FRA',
+    airportName: id => (id === 'FRA' ? 'Frankfurt' : id),
+  }));
+  assert.equal(paper.newsOffset, 186);
+  assert.equal(paper.letters!.length, 2);
+  assert.match(paper.letters![0].from, /, Frankfurt$/);
+  assert.ok(paper.quote && paper.quote.text.length > 10);
+  assert.equal(paper.ads!.length, 2);
+  assert.notEqual(paper.ads![0].title, paper.ads![1].title);
+  assert.deepEqual(paper.weather!.map(w => w.region), ['Europe', 'North America', 'Asia', 'Southern Hemisphere']);
+  assert.match(paper.weather![3].text, /Cool|Winter|winter|cool|snow|storm/i, 'winter in the south in August');
+  assert.deepEqual(paper.numbers!.ranking.map(r => [r.name, r.you]), [['Lufthansa', false], ['Neo Airlines', true], ['Alitalia', false]]);
+  assert.equal(paper.numbers!.best!.name, 'FRA–LHR');
+  assert.equal(paper.numbers!.worst!.name, 'FRA–CDG');
+  assert.equal(paper.numbers!.loadFactor, '96%');
 });

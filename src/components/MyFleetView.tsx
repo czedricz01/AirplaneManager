@@ -1,4 +1,5 @@
 import { clickOnKey } from '../lib/a11y';
+import { AirportLink, useEntityLinks } from './ui/EntityLink';
 import React, { useState, useMemo } from 'react';
 import { Aircraft } from '../data/aircraft';
 import { Search, ChevronDown, ChevronUp, LayoutGrid, List, Plane, Layers, MapPin, Wrench, ShieldAlert, Boxes, X, ChevronRight } from 'lucide-react';
@@ -74,7 +75,13 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
     () => (selectedReg ? fleet.find(p => p.registration === selectedReg) ?? null : null),
     [selectedReg, fleet]
   );
-  const setSelectedPlane = (plane: OwnedAircraft | null) => setSelectedReg(plane ? plane.registration : null);
+  // With the game's clickable codes the aircraft opens in the one shared window (App), which also opens from any
+  // registration elsewhere; on its own (tests, previews) the view keeps its own window.
+  const { openAircraft } = useEntityLinks();
+  const setSelectedPlane = (plane: OwnedAircraft | null) => {
+    if (plane && openAircraft) openAircraft(plane.registration);
+    else setSelectedReg(plane ? plane.registration : null);
+  };
   const [selectedModel, setSelectedModel] = useState<{
     modelKey: string;
     manufacturer: string;
@@ -661,7 +668,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                           {plane.hubId && (
                             <div className="absolute bottom-2 left-2 flex items-center gap-1 bg-ground/70 border border-rule px-1.5 py-0.5 rounded-sm text-2xs text-ink">
                               <MapPin size={10} className="text-accent" />
-                              <span>{plane.hubId}</span>
+                              <AirportLink id={plane.hubId} />
                             </div>
                           )}
                         </div>
@@ -817,7 +824,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                               </span>
                             </td>
                             <td className="py-3 text-ink">{plane.manufacturer} {plane.type}</td>
-                            <td className="py-3">{plane.hubId || <span className="text-muted text-2xs">None</span>}</td>
+                            <td className="py-3">{plane.hubId ? <AirportLink id={plane.hubId} /> : <span className="text-muted text-2xs">None</span>}</td>
                             <td className="py-3">{plane.maxRange} km</td>
                             <td className="py-3 whitespace-nowrap">
                               {totalPax} ({plane.config.first}/{plane.config.business}/{plane.config.premium}/{plane.config.economy})
@@ -928,7 +935,7 @@ function MyFleetViewImpl({ fleet, routes = [], currentDateOffset, onRenovate, on
                             {plane.registration}
                           </span>
                           <span className="text-2xs text-muted">
-                            Hub: {plane.hubId || 'Unassigned'}
+                            Hub: {plane.hubId ? <AirportLink id={plane.hubId} /> : 'Unassigned'}
                           </span>
                         </div>
                         {assignedRoutes.length > 0 ? (

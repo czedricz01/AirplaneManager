@@ -1,4 +1,5 @@
 import { clickOnKey } from '../lib/a11y';
+import { AircraftLink, AirportLink, RoutePair } from './ui/EntityLink';
 import React, { useState, useMemo } from 'react';
 import { formatMoneyCompact, formatNumber, routeFlightNumber } from '../lib/format';
 import { Search, ChevronDown, ChevronUp, Navigation } from 'lucide-react';
@@ -166,20 +167,20 @@ const RouteRow = React.memo(function RouteRow({
     >
       {/* Phones: one cell that says which route this is; the columns below are for wide screens. */}
       <Td className="rail:hidden h-auto py-2 pl-0">
-        <div className="font-mono font-medium text-base text-ink">{route.origin}–{route.destination}</div>
+        <div className="font-mono font-medium text-base text-ink"><RoutePair origin={route.origin} destination={route.destination} /></div>
         <div className="text-xs text-muted">
           {routeFlightNumber(route, airlineCode)}{aircraft ? ` · ${aircraft.manufacturer} ${aircraft.type}` : ''} · {route.weeklyFlights}/wk
           <CancellationBadge cancellation={cancellation} />
         </div>
       </Td>
       <Td className="hidden rail:table-cell pl-3 font-mono font-medium text-ink underline decoration-rule underline-offset-4">{routeFlightNumber(route, airlineCode)}</Td>
-      <Td className="hidden rail:table-cell font-mono font-medium text-ink">{route.origin}</Td>
-      <Td className="hidden rail:table-cell font-mono font-medium text-ink">{route.destination}</Td>
+      <Td className="hidden rail:table-cell font-mono font-medium text-ink"><AirportLink id={route.origin} /></Td>
+      <Td className="hidden rail:table-cell font-mono font-medium text-ink"><AirportLink id={route.destination} /></Td>
       <Td className="hidden rail:table-cell text-xs font-mono">{route.distance} km</Td>
       <Td className="hidden rail:table-cell text-xs font-mono">{route.durMin ? `${Math.floor(route.durMin / 60)}h ${(route.durMin % 60).toString().padStart(2, '0')}m` : '-'}</Td>
       <Td className="hidden rail:table-cell text-xs font-mono">{month ? formatNumber(month.flightTimeIndex, 1) : '-'}</Td>
       <Td className="hidden rail:table-cell">
-        <div>{route.aircraft}</div>
+        <div><AircraftLink registration={route.aircraft} /></div>
         {aircraft && <div className="text-2xs text-muted">{aircraft.manufacturer} {aircraft.type}</div>}
       </Td>
       <Td className="hidden rail:table-cell text-xs font-mono">{route.weeklyFlights}<CancellationBadge cancellation={cancellation} /></Td>

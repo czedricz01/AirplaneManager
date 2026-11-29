@@ -162,7 +162,8 @@ test('a class change needs slots of the new class; the same class never does', (
   const res = checkReassignment(routes, regional, tight);
   const slot = res.issues.find(i => i.kind === 'slots');
   assert.ok(slot);
-  assert.match(slot!.message, /LHR: 7 regional slots per week needed, 3 rented/);
+  assert.match(slot!.message, /LHR: 7 regional slots per week needed, 3 owned; 4 missing/);
+  assert.deepEqual([slot!.airportId, slot!.slotKind, slot!.missing], ['LHR', 'regional', 4]);
 
   // Already over the narrowbody limit before the move: not the move's fault.
   const twin = plane('D-BBBB');
@@ -214,6 +215,26 @@ test('with allowShift an aircraft without room says so', () => {
   assert.equal(res.ok, false);
   assert.ok(res.issues.some(i => i.kind === 'timetable' && /no free time/.test(i.message)));
   assert.deepEqual(res.shifts, []);
+});
+
+test('with allowShift several routes move together, by the same amount, and say so', () => {
+  const old = plane('D-AAAA');
+  const busy = plane('D-BUSY', { hubId: 'FRA' });
+  // The busy aircraft flies 08:00 daily; the two moved routes fly 08:00 and 14:00.
+  const own = route('own', 'D-BUSY', { schedule: daily(8, 80) });
+  const moving = [route('r1', 'D-AAAA', { schedule: daily(8, 80) }), route('r2', 'D-AAAA', { schedule: daily(14, 80) })];
+  const routes = [own, ...moving];
+  const res = checkReassignment(moving, busy, ctx(routes, [old, busy]), { allowShift: true });
+  assert.equal(res.ok, true, res.issues.map(i => i.message).join('; '));
+  assert.ok(res.shift && res.shift > 0);
+  const gap = tripStartMinute(res.patches[1].schedule[0]) - tripStartMinute(res.patches[0].schedule[0]);
+  assert.equal(gap, 6 * 60);
+  assert.ok(res.notes.some(n => n.kind === 'times'));
+  // Fitting already: the times stay and no note is written.
+  const idle = plane('D-IDLE');
+  const same = checkReassignment(moving, idle, ctx(routes, [old, busy, idle]), { allowShift: true });
+  assert.equal(same.shift, 0);
+  assert.equal(same.notes.some(n => n.kind === 'times'), false);
 });
 
 test('findOpenShifts and nearestShift', () => {

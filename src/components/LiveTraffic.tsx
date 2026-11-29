@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { AircraftLink, AirportLink, RivalLink, RouteLink } from './ui/EntityLink';
 import { Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import { getRoutePath } from '../lib/geoUtils';
@@ -104,6 +105,8 @@ interface ScheduleEntry {
   durMin: number;
   turnoverMin: number;
   isOneWay?: boolean;
+  flightNumOut?: string | number;
+  flightNumIn?: string | number;
 }
 
 // Rival routes store a weekly departure count rather than a timetable. Without this
@@ -159,6 +162,10 @@ interface ActiveFlight {
   registration: string;
   carrier: string;
   flightRef: string;
+  /** The player's route id, for a link to the route; null for a rival. */
+  routeId: string | null;
+  /** The rival's airline id, for a link to its page; null for the player. */
+  airlineId: string | null;
   fromId: string;
   toId: string;
   isReturn: boolean;
@@ -233,7 +240,7 @@ function LiveTrafficImpl({ routes, aiRoutes, airports, offsets = [0], fleet = []
         // One shared cache with App: the same pair is no longer computed twice.
         const points = getRoutePath(o, d, 0);
 
-        const pushFlight = (progress: number, reversed: boolean, legKey: string) => {
+        const pushFlight = (progress: number, reversed: boolean, legKey: string, flightNum?: string | number) => {
           // Routes are drawn with a point count that depends on their length,
           // so the aircraft is placed between the two points it is flying
           // between rather than snapped to a fixed 1/100 of the path.
@@ -260,7 +267,10 @@ function LiveTrafficImpl({ routes, aiRoutes, airports, offsets = [0], fleet = []
             labelName,
             registration,
             carrier: isRival ? (r.airlineName || 'Rival Carrier') : 'Your Airline',
-            flightRef: String(routeKey).substring(0, 5).toUpperCase(),
+            // The player's real flight number; rivals carry none, so a short reference stands in.
+            flightRef: !isRival && flightNum ? `${r.airlineCode || ''}${flightNum}` : String(routeKey).substring(0, 5).toUpperCase(),
+            routeId: isRival ? null : (r.id ?? null),
+            airlineId: isRival ? (r.airlineId ?? null) : null,
             fromId: reversed ? d.id : o.id,
             toId: reversed ? o.id : d.id,
             isReturn: reversed,
@@ -281,13 +291,13 @@ function LiveTrafficImpl({ routes, aiRoutes, airports, offsets = [0], fleet = []
 
           const outboundDiff = (nowWeeklyMins - outboundStart + 10080) % 10080;
           if (outboundDiff <= flightDuration) {
-            pushFlight(outboundDiff / Math.max(flightDuration, 1), false, `${routeKey}-${sIdx}-out`);
+            pushFlight(outboundDiff / Math.max(flightDuration, 1), false, `${routeKey}-${sIdx}-out`, s.flightNumOut);
           }
 
           if (!s.isOneWay) {
             const inboundDiff = (nowWeeklyMins - inboundStart + 10080) % 10080;
             if (inboundDiff <= flightDuration) {
-              pushFlight(inboundDiff / Math.max(flightDuration, 1), true, `${routeKey}-${sIdx}-ret`);
+              pushFlight(inboundDiff / Math.max(flightDuration, 1), true, `${routeKey}-${sIdx}-ret`, s.flightNumIn);
             }
           }
         });
@@ -315,23 +325,23 @@ function LiveTrafficImpl({ routes, aiRoutes, airports, offsets = [0], fleet = []
                 <div className="flex justify-between items-center border-b border-line pb-2 mb-2">
                   <span className="text-muted font-semibold uppercase tracking-label text-2xs flex items-center gap-2">
                     <span className="inline-block w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: f.color }} />
-                    {f.carrier}
+                    {f.airlineId ? <RivalLink airlineId={f.airlineId}>{f.carrier}</RivalLink> : f.carrier}
                   </span>
                   <span className="bg-ground border border-line text-ink text-2xs px-2 py-0.5 uppercase tracking-label font-semibold">
-                    FLIGHT {f.flightRef}
+                    FLIGHT {f.routeId ? <RouteLink routeId={f.routeId}>{f.flightRef}</RouteLink> : f.flightRef}
                   </span>
                 </div>
 
                 {/* Aircraft Info */}
                 <div className="mb-3 text-2xs font-semibold text-ink">
-                  {f.labelName} <span className="text-muted font-normal">({f.registration})</span>
+                  {f.labelName} <span className="text-muted font-normal">({f.airlineId ? <RivalLink airlineId={f.airlineId}>{f.registration}</RivalLink> : <AircraftLink registration={f.registration} />})</span>
                 </div>
 
                 {/* Route Info */}
                 <div className="flex items-center justify-between mb-3 bg-ground p-2 border border-line">
                   <div className="flex flex-col items-start">
                     <span className="text-muted text-2xs uppercase">From</span>
-                    <span className="font-semibold text-lg text-ink">{f.fromId}</span>
+                    <span className="font-semibold text-lg text-ink"><AirportLink id={f.fromId} /></span>
                   </div>
                   <div className="flex-1 px-4 flex flex-col items-center relative">
                     <div className="w-full h-[1px] bg-raised absolute top-1/2 -translate-y-1/2"></div>
@@ -342,7 +352,7 @@ function LiveTrafficImpl({ routes, aiRoutes, airports, offsets = [0], fleet = []
                   </div>
                   <div className="flex flex-col items-end">
                     <span className="text-muted text-2xs uppercase">To</span>
-                    <span className="font-semibold text-lg text-ink">{f.toId}</span>
+                    <span className="font-semibold text-lg text-ink"><AirportLink id={f.toId} /></span>
                   </div>
                 </div>
 

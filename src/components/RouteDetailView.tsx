@@ -1,4 +1,5 @@
 import { clickOnKey } from '../lib/a11y';
+import { AircraftLink, AirportLink, useEntityLinks } from './ui/EntityLink';
 import { FinancialReport } from "./FinancialReport";
 import { Details } from './ui/Details';
 import { formatCurrency, formatNumber, routeFlightNumber } from '../lib/format';
@@ -20,7 +21,6 @@ import { airportsMapAdjusted } from '../data/airportRegistry';
 
 import type { OwnedAircraft } from './MyFleetView';
 import { AircraftDetailsModal } from './AircraftDetailsModal';
-import { RouteAircraftPicker } from './AircraftReassign';
 
 // A stable default, so a missing prop does not invalidate the memos on every render.
 const NO_RIVAL_OFFERS: RouteOffer[] = [];
@@ -43,7 +43,7 @@ interface RouteDetailViewProps {
   currentMonth: number;
   onClose: () => void;
   onDelete: (id: string) => void;
-  /** "Change": the player picked `registration`; the new time slot is chosen next. */
+  /** No longer read: "Change" opens the game's one "Change aircraft" dialog (App, EntityLink context). */
   onReassignAircraft?: (routeId: string, registration: string) => void;
   onEditSchedule?: (routeId: string) => void;
   onEditCabinServices?: (routeId: string) => void;
@@ -53,16 +53,16 @@ interface RouteDetailViewProps {
 
 
 export function RouteDetailView({
-  route, routes, fleet, month, transferFlows, model, airportManagement,
+  route, routes, fleet, month, transferFlows, model,
   currentYear, currentMonth, rivalOffers = NO_RIVAL_OFFERS, cancellation,
-  onClose, onDelete, onReassignAircraft, onEditSchedule, onEditCabinServices, onEditFinancials,
+  onClose, onDelete, onEditSchedule, onEditCabinServices, onEditFinancials,
   airlineCode = ''
 }: RouteDetailViewProps) {
   const codePrefix = route.airlineCode || airlineCode;
   const flightNo = routeFlightNumber(route, airlineCode);
   const [showAircraftDetails, setShowAircraftDetails] = useState(false);
-  const [isPickingAircraft, setIsPickingAircraft] = useState(false);
-  // Deleting a route cannot be undone, so the first click only arms the button.
+  const entityLinks = useEntityLinks();
+    // Deleting a route cannot be undone, so the first click only arms the button.
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const assignedAircraft = fleet?.find(ac => ac.registration === route.aircraft);
@@ -193,7 +193,7 @@ export function RouteDetailView({
         <div className="min-h-[280px] bar:min-h-0 short:min-h-0 shrink-0 md:shrink flex flex-row flex-wrap md:flex-nowrap border border-line bg-ground/40 relative overflow-hidden">
           <div className="order-1 md:order-none w-1/2 md:w-auto flex-none md:flex-1 flex flex-col items-center justify-center py-3 md:py-0 short:py-2 border-r border-line relative z-10">
             <span className="text-muted text-2xs uppercase tracking-label font-semibold mb-4 bar:mb-1 short:mb-1">Origin Hub</span>
-            <span className="text-3xl bar:text-3xl short:text-3xl font-semibold text-accent">{route.origin}</span>
+            <span className="text-3xl bar:text-3xl short:text-3xl font-semibold text-accent"><AirportLink id={route.origin} /></span>
             <span className="text-muted text-xs mt-2 bar:mt-1 short:mt-1 uppercase tracking-label font-semibold text-center">{airportsMap.get(route.origin)?.name || "Unknown Airport"}</span>
           </div>
 
@@ -201,7 +201,7 @@ export function RouteDetailView({
             <div className="flex items-center justify-between mb-4 bar:mb-3 short:mb-2">
               <div className="flex flex-col">
                 <span className="text-muted text-2xs uppercase tracking-label font-semibold block mb-1">Assigned Aircraft</span>
-                <span className="text-ink font-mono text-xl">{route.aircraft}</span>
+                <span className="text-ink font-mono text-xl"><AircraftLink registration={route.aircraft} /></span>
               </div>
               <div className="text-right">
                 <span className="text-muted text-2xs uppercase tracking-label font-semibold block mb-1">Route Distance</span>
@@ -252,7 +252,7 @@ export function RouteDetailView({
                   <div className="flex flex-col gap-0.5 text-2xs text-muted mt-1">
                     {transferFlows.slice(0, 5).map(f => (
                       <span key={`${f.o}>${f.hub}>${f.d}`} className="flex justify-between gap-3">
-                        <span>{f.o} ↔ {f.hub} ↔ {f.d}</span>
+                        <span><AirportLink id={f.o} /> ↔ <AirportLink id={f.hub} /> ↔ <AirportLink id={f.d} /></span>
                         <span className="text-ink">{formatNumber(Math.round(f.pax))}/wk</span>
                       </span>
                     ))}
@@ -262,13 +262,13 @@ export function RouteDetailView({
               <div className="ml-auto">
                 {assignedAircraft && (
                   <div className="flex flex-col text-2xs uppercase tracking-label text-right">
-                    <span className="text-muted">{assignedAircraft.manufacturer} {assignedAircraft.type}</span>
+                    <span className="text-muted"><AircraftLink registration={assignedAircraft.registration} className="text-ink font-mono normal-case" /> · {assignedAircraft.manufacturer} {assignedAircraft.type}</span>
                     <span className="text-muted">{assignedAircraft.class} • Cap: {actualCapacity}</span>
                     <div className="flex items-center justify-end gap-2 mt-1">
-                        <button onClick={() => setShowAircraftDetails(true)} className="text-2xs px-1.5 py-0.5 bg-raised hover:bg-raised text-ink transition-colors border border-line font-semibold">Details</button>
+                        <button onClick={() => (entityLinks.openAircraft ? entityLinks.openAircraft(assignedAircraft.registration) : setShowAircraftDetails(true))} className="text-2xs px-1.5 py-0.5 bg-raised hover:bg-raised text-ink transition-colors border border-line font-semibold">Details</button>
                         <button 
-                          onClick={() => setIsPickingAircraft(true)}
-                          disabled={!onReassignAircraft}
+                          onClick={() => entityLinks.openChangeAircraft?.(route.aircraft, [route.id])}
+                          disabled={!entityLinks.openChangeAircraft}
                           className="text-2xs px-1.5 py-0.5 bg-raised hover:bg-accent hover:text-on-accent text-ink font-semibold transition-all border border-line"
                         >
                           Change
@@ -293,7 +293,7 @@ export function RouteDetailView({
 
           <div className="order-2 md:order-none w-1/2 md:w-auto flex-none md:flex-1 flex flex-col items-center justify-center py-3 md:py-0 short:py-2 relative z-10">
             <span className="text-muted text-2xs uppercase tracking-label font-semibold mb-4 bar:mb-1 short:mb-1">Destination</span>
-            <span className="text-3xl bar:text-3xl short:text-3xl font-semibold text-accent">{route.destination}</span>
+            <span className="text-3xl bar:text-3xl short:text-3xl font-semibold text-accent"><AirportLink id={route.destination} /></span>
             <span className="text-muted text-xs mt-2 bar:mt-1 short:mt-1 uppercase tracking-label font-semibold text-center">{airportsMap.get(route.destination)?.name || "Unknown Airport"}</span>
           </div>
         </div>
@@ -559,20 +559,6 @@ export function RouteDetailView({
            />
          )}
       </>
-      {isPickingAircraft && onReassignAircraft && (
-        <RouteAircraftPicker
-          route={route}
-          fleet={fleet || []}
-          routes={routes}
-          airportManagement={airportManagement || {}}
-          airlineCode={airlineCode}
-          onClose={() => setIsPickingAircraft(false)}
-          onPick={(registration) => {
-            setIsPickingAircraft(false);
-            onReassignAircraft(route.id, registration);
-          }}
-        />
-      )}
     </div>
   );
 }

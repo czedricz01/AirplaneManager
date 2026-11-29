@@ -463,6 +463,11 @@ export function modelMonthClose(input: ModelCloseInput, env: ModelEnv = defaultM
     ffpStarted: input.marketing.ffpActive && input.marketing.ffpSinceOffset === X,
     scenario: scenarioDecided,
     airportName: (id) => airportsMapAdjusted.get(id)?.name || id,
+    homeAirport: input.selectedHub,
+    ranking: [
+      { name: input.airlineName || 'Your airline', capital: month.capital, you: true },
+      ...month.aiAirlines.map((ai) => ({ name: ai.name, capital: ai.capital || 0 })),
+    ],
     ticker: {
       fuelPerLitre: nextFuel.price / LITRES_PER_GALLON,
       fuelTrend: nextFuel.trend,
