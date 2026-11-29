@@ -1276,25 +1276,108 @@ const routeKey = (p: PreparedRoute) => `${p.company.id}|${p.route.id}`;
 /** Schritt 2 bis zu den Strecken-Zahlen; siehe `monthOperations` und `marketContext`. */
 function operationsCore(state: ModelState, scope: OperationsScope): OperationsCore {
   const context = marketContext(state, scope);
-  const { X, companies, focusCompany, narrowRouteId, needed, prepared, connectionsList, preparedByPair, connectionsByPair } = context;
+  const { passengersByRoute, transferWish } = splitAllPairs(context);
+  if (scope.directPairs) {
+    return { companies: context.companies, passengersByRoute, landingAt: new Map(), transferFlowsByCompany: new Map(), figuresByCompany: new Map(), transfers: [] };
+  }
+  return finishOperations(context, passengersByRoute, transferWish, context.focusCompany);
+}
 
-  // --- Eine Marktaufteilung je Paar und Klasse für alle Angebote (R1), direkt und mit Umstieg.
+/** Eine Marktaufteilung je Paar und Klasse für alle Angebote (R1), direkt und mit Umstieg (Schritt 2, erster Teil). */
+function splitAllPairs(context: MarketContext): {
+  readonly passengersByRoute: Map<string, Record<CabinClass, number>>;
+  readonly transferWish: Map<string, Record<CabinClass, number>>;
+} {
+  const { needed, prepared, connectionsList, preparedByPair, connectionsByPair } = context;
   const passengersByRoute = new Map<string, Record<CabinClass, number>>();
   const transferWish = new Map<string, Record<CabinClass, number>>();
   const pairs = [...new Set([...prepared.map((p) => p.pair), ...connectionsList.map((t) => t.pair)])].filter((pair) => !needed || needed.has(pair)).sort();
   for (const pair of pairs) {
     splitPair(context, pair, preparedByPair.get(pair) ?? [], connectionsByPair.get(pair) ?? [], CABIN_CLASSES, passengersByRoute, transferWish);
   }
+  return { passengersByRoute, transferWish };
+}
 
-  const emptyMaps = { landingAt: new Map(), transferFlowsByCompany: new Map(), figuresByCompany: new Map(), transfers: [] };
-  if (scope.directPairs) return { companies, passengersByRoute, ...emptyMaps };
+/**
+ * Schritt 2, zweiter Teil: Umsteiger auf die freien Sitze, Kosten, Erlös und Ergebnis je Strecke. Mit `focusCompany`
+ * nur für diese Gesellschaft (ihre Sitze teilt sie mit niemandem, siehe unten).
+ */
+/** Schlüssel einer Teilstrecke für die Sitz-Verteilung der Umsteiger: Gesellschaft, Paar, Klasse. */
+const legKey = (companyId: string, pair: string, c: CabinClass) => `${companyId}|${pair}|${c}`;
+
+/** Teile der Umsteiger-Rechnung, die nicht von den Direktgästen abhängen (`transferSetup`). */
+interface TransferSetup {
+  /** Umsteige-Verbindungen der gerechneten Gesellschaften. */
+  readonly ownConnections: readonly TransferConnection[];
+  /** Umsteiger-Wunsch je Verbindung und Klasse als Nachfrage nach Sitzen, höchster Tarif zuerst. */
+  readonly demands: readonly TransferDemand[];
+  /** Tarif (`transferFare`) und Erlös-Anteile der Teilstrecken (`transferRevenueShare`) je Verbindung und Klasse. */
+  readonly fares: ReadonlyMap<string, Partial<Record<CabinClass, TransferClassFare>>>;
+}
+
+/** Eine Klasse einer Umsteige-Verbindung in `TransferSetup`. */
+interface TransferClassFare {
+  /** Id der Nachfrage (`<Verbindung>|<Klasse>`). */
+  readonly id: string;
+  readonly fare: number;
+  readonly shares: ReturnType<typeof transferRevenueShare>;
+}
+
+/**
+ * Umsteiger-Nachfrage und Tarife (3.13, 4.8) aus dem Wunsch der Marktaufteilung; hängen nicht von den Direktgästen ab.
+ * Einmal gerechnet für viele Preisniveaus (`networkPricer`).
+ */
+function transferSetup(
+  context: MarketContext,
+  transferWish: ReadonlyMap<string, Record<CabinClass, number>>,
+  focusCompany: CompanyState | undefined,
+): TransferSetup {
+  const { X, connectionsList } = context;
+  const ownConnections = focusCompany ? connectionsList.filter((t) => t.company.id === focusCompany.id) : connectionsList;
+  const demands: TransferDemand[] = [];
+  const fares = new Map<string, Partial<Record<CabinClass, TransferClassFare>>>();
+  for (const t of ownConnections) {
+    const wish = transferWish.get(t.id);
+    if (!wish) continue;
+    const od = marketFares(t.kmOriginDestination, X);
+    const legA = marketFares(t.kmOriginHub, X);
+    const legB = marketFares(t.kmHubDestination, X);
+    const perClass: Partial<Record<CabinClass, TransferClassFare>> = {};
+    for (const c of CABIN_CLASSES) {
+      if (!(wish[c] > 0)) continue;
+      const fare = transferFare(od[c]);
+      const id = `${t.id}|${c}`;
+      perClass[c] = { id, fare, shares: transferRevenueShare(fare, legA[c], legB[c]) };
+      demands.push({
+        id,
+        legs: [legKey(t.company.id, t.legPairs[0], c), legKey(t.company.id, t.legPairs[1], c)],
+        passengers: wish[c],
+        fare,
+      });
+    }
+    fares.set(t.id, perClass);
+  }
+  // Schon in der Reihenfolge von `allocateTransferSeats` (höchster Tarif zuerst, dann Id): dort sortiert es dann schnell.
+  demands.sort((a, b) => b.fare - a.fare || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { ownConnections, demands, fares };
+}
+
+function finishOperations(
+  context: MarketContext,
+  passengersByRoute: ReadonlyMap<string, Record<CabinClass, number>>,
+  transferWish: ReadonlyMap<string, Record<CabinClass, number>>,
+  focusCompany: CompanyState | undefined,
+  setup: TransferSetup = transferSetup(context, transferWish, focusCompany),
+  /** Wunsch und platzierte Umsteiger je Verbindung (`transfers`) mitliefern; die Netz-Rechnung braucht sie nicht. */
+  withTransferSummary = true,
+): OperationsCore {
+  const { state, X, companies, narrowRouteId, prepared } = context;
   // Mit Fokus: Umsteiger und Kosten nur für die Fokus-Gesellschaft. Ihre Sitze teilt sie mit niemandem (Schlüssel je
   // Gesellschaft), daher hängt ihre Verteilung nicht von den Umsteigern der anderen ab.
   const costCompanies = focusCompany ? [focusCompany] : companies;
-  const ownConnections = focusCompany ? connectionsList.filter((t) => t.company.id === focusCompany.id) : connectionsList;
+  const { ownConnections, demands } = setup;
 
   // --- Umsteiger auf die freien Sitze beider Teilstrecken (3.13), höchster Tarif zuerst.
-  const legKey = (companyId: string, pair: string, c: CabinClass) => `${companyId}|${pair}|${c}`;
   const freeSeats: Record<string, number> = {};
   for (const p of prepared) {
     if (focusCompany && p.company.id !== focusCompany.id) continue;
@@ -1307,23 +1390,8 @@ function operationsCore(state: ModelState, scope: OperationsScope): OperationsCo
       freeSeats[key] = (freeSeats[key] ?? 0) + Math.max(0, p.offeredSeats[c] - direct[c]);
     }
   }
-  const demands: TransferDemand[] = [];
-  for (const t of ownConnections) {
-    const wish = transferWish.get(t.id);
-    if (!wish) continue;
-    const fares = marketFares(t.kmOriginDestination, X);
-    for (const c of CABIN_CLASSES) {
-      if (!(wish[c] > 0)) continue;
-      demands.push({
-        id: `${t.id}|${c}`,
-        legs: [legKey(t.company.id, t.legPairs[0], c), legKey(t.company.id, t.legPairs[1], c)],
-        passengers: wish[c],
-        fare: transferFare(fares[c]),
-      });
-    }
-  }
   const allocation = allocateTransferSeats(demands, freeSeats);
-  const transfers = ownConnections.map((t) => {
+  const transfers = !withTransferSummary ? [] : ownConnections.map((t) => {
     const wish = transferWish.get(t.id);
     return {
       pair: t.pair,
@@ -1335,18 +1403,30 @@ function operationsCore(state: ModelState, scope: OperationsScope): OperationsCo
   const transferFlowsByRoute = new Map<string, { flow: TransferFlow; hubId: string }[]>();
   // Je Gesellschaft: Umsteige-Verbindungen mit Umsteigern und ihrer Verteilung auf die Strecken (Anzeige, Chronik).
   const transferFlowsByCompany = new Map<string, TransferFlowFigures[]>();
+  // Eigene Strecken je Gesellschaft und Paar, einmal statt je Verbindung, Klasse und Teilstrecke gefiltert.
+  const ownOnPair = new Map<string, PreparedRoute[]>();
+  for (const p of prepared) {
+    if (focusCompany && p.company.id !== focusCompany.id) continue;
+    const key = `${p.company.id}|${p.pair}`;
+    const list = ownOnPair.get(key);
+    if (list) list.push(p);
+    else ownOnPair.set(key, [p]);
+  }
   for (const t of ownConnections) {
-    const kmLegs = [t.kmOriginHub, t.kmHubDestination];
+    // Ohne Wunsch keine Umsteiger (`transferSetup`).
+    const classFares = setup.fares.get(t.id);
+    if (!classFares) continue;
     const [origin, destination] = t.pair.split('|');
     const flowFigures = { hubId: t.hubId, origin, destination, passengers: 0, routes: {} as Record<string, number> };
     for (const c of CABIN_CLASSES) {
-      const placed = allocation.placed[`${t.id}|${c}`] ?? 0;
+      const classFare = classFares[c];
+      if (!classFare) continue;
+      const placed = allocation.placed[classFare.id] ?? 0;
       if (!(placed > 0)) continue;
       flowFigures.passengers += placed;
-      const fare = transferFare(marketFares(t.kmOriginDestination, X)[c]);
-      const shares = transferRevenueShare(fare, marketFares(kmLegs[0], X)[c], marketFares(kmLegs[1], X)[c]);
+      const { shares } = classFare;
       t.legPairs.forEach((legPair, leg) => {
-        const routesOnLeg = (preparedByPair.get(legPair) ?? []).filter((p) => p.company.id === t.company.id);
+        const routesOnLeg = ownOnPair.get(`${t.company.id}|${legPair}`) ?? [];
         const free: Record<string, number> = {};
         for (const p of routesOnLeg) {
           const direct = (passengersByRoute.get(routeKey(p)) as Record<CabinClass, number>)[c];
@@ -1454,17 +1534,24 @@ function operationsCore(state: ModelState, scope: OperationsScope): OperationsCo
       const flows = transferFlowsByRoute.get(routeKey(p)) ?? [];
       const transferPassengers = zeroClasses();
       const transfer: Partial<Record<CabinClass, { passengers: number; cost: PassengerCostParts }>> = {};
+      // Kosten je Umsteiger hängen nur von Klasse und Drehkreuz-Ende ab: einmal je Paar statt je Fluss.
+      const transferCostOf = new Map<string, PassengerCostParts>();
       for (const { flow, hubId } of flows) {
         const c = flow.cabinClass;
         transferPassengers[c] += flow.passengers;
-        const selection = route.service[c] ?? { meals: [], extras: [], onboardService: [] };
         const outerIndex = A.id === hubId ? 1 : 0;
-        const cost = transferCostPerPassengerParts({
-          cateringCost: cateringCost(selection, p.minutes, capability, X, research) * costF,
-          outer: ends[outerIndex],
-          hub: ends[1 - outerIndex],
-          ffpCostPerPassenger: ffpCostPerPassenger(ffpActive, X) * costF,
-        });
+        const costKey = `${c}|${outerIndex}`;
+        let cost = transferCostOf.get(costKey);
+        if (!cost) {
+          const selection = route.service[c] ?? { meals: [], extras: [], onboardService: [] };
+          cost = transferCostPerPassengerParts({
+            cateringCost: cateringCost(selection, p.minutes, capability, X, research) * costF,
+            outer: ends[outerIndex],
+            hub: ends[1 - outerIndex],
+            ffpCostPerPassenger: ffpCostPerPassenger(ffpActive, X) * costF,
+          });
+          transferCostOf.set(costKey, cost);
+        }
         // Mittlerer Kostensatz je Klasse (eine Strecke kann an beiden Enden Drehkreuz sein).
         const before = transfer[c];
         const n0 = before?.passengers ?? 0;
@@ -1879,6 +1966,99 @@ export function routeClassPassengersCurve(state: ModelState, companyId: string, 
     const passengersByRoute = new Map<string, Record<CabinClass, number>>();
     splitPair(context, pair, routes, viaHub, [c], passengersByRoute, new Map(), basics);
     return (passengersByRoute.get(key) as Record<CabinClass, number>)[c];
+  };
+}
+
+/** Rechnet das Netz einer Gesellschaft bei geänderten Preisen (`networkPricer`). */
+export interface NetworkPricer {
+  /** Ergebnis aller eigenen Strecken je Woche beim jetzigen Stand (mit Umsteigern). */
+  result(): number;
+  /** Alle Zahlen einer eigenen Strecke beim jetzigen Stand, mit Umsteigern (Anzeige im Planer). */
+  routeFigures(routeId: string): RouteFigures | undefined;
+  /** `result()` als Funktion des Preisniveaus der Strecke `routeId` in Klasse `c`; alles andere wie jetzt. */
+  curve(routeId: string, c: CabinClass): (fareRatio: number) => number;
+  /** Preisniveau der Strecke `routeId` in Klasse `c` übernehmen; spätere `curve`/`result` rechnen damit. */
+  set(routeId: string, c: CabinClass, fareRatio: number): void;
+}
+
+/**
+ * Netz-Rechnung einer Gesellschaft für den besten Preis im Netz (4.10): Ergebnis aller eigenen Strecken je Woche mit
+ * Umsteigern (3.13, 4.8, 5.8), Preise ab X+1, ohne Störungen (die Vorhersage kennt keine Würfe, 8.1), Rivalen fest.
+ * Dieselbe Rechnung wie der Abschluss (R2). Ein höherer Preis gibt Sitze frei, auf die Umsteiger kommen; ihr Erlös
+ * zählt auch auf den Zubringer-Strecken. Der Spielstand wird einmal vorbereitet und aufgeteilt; je Preisniveau werden
+ * nur die Aufteilung des Paars in dieser Klasse sowie Umsteiger und Kosten der Gesellschaft neu gerechnet.
+ */
+export function networkPricer(state: ModelState, companyId: string): NetworkPricer {
+  const forecast: ModelState = {
+    ...state,
+    disruptions: [],
+    companies: state.companies.map((k) => ({
+      ...k,
+      routes: k.routes.map((r): RouteState => ({ ...r, fareRatios: r.nextFareRatios ?? r.fareRatios, nextFareRatios: undefined })),
+    })),
+  };
+  let context = marketContext(forecast, {});
+  const focus = context.companies.find((k) => k.id === companyId);
+  if (!focus) throw new Error(`networkPricer: Gesellschaft ${companyId} fehlt`);
+  const split = splitAllPairs(context);
+  let passengersByRoute: ReadonlyMap<string, Record<CabinClass, number>> = split.passengersByRoute;
+  // Der Umsteiger-Wunsch hängt nicht vom Preis einer Strecke ab: Verbindungen zahlen `transferFare` und liegen auf
+  // Paaren, die die Gesellschaft nicht direkt bedient (3.13).
+  const { transferWish } = split;
+  const setup = transferSetup(context, transferWish, focus);
+  const figuresOf = (ctx: MarketContext, passengers: ReadonlyMap<string, Record<CabinClass, number>>) =>
+    finishOperations(ctx, passengers, transferWish, focus, setup, false).figuresByCompany.get(companyId) ?? [];
+  const resultOf = (ctx: MarketContext, passengers: ReadonlyMap<string, Record<CabinClass, number>>) =>
+    sum(figuresOf(ctx, passengers).map((r) => r.result));
+
+  /** Spielstand der Rechnung mit Preisniveau `fareRatio` der Strecke in Klasse `c`. */
+  const changedAt = (routeId: string, c: CabinClass) => {
+    const ctx = context;
+    const index = ctx.prepared.findIndex((p) => p.company.id === companyId && p.route.id === routeId);
+    if (index < 0) throw new Error(`networkPricer: Strecke ${companyId}/${routeId} fehlt`);
+    const target = ctx.prepared[index];
+    const onPair = ctx.preparedByPair.get(target.pair) ?? [];
+    const onPairIndex = onPair.indexOf(target);
+    const viaHub = ctx.connectionsByPair.get(target.pair) ?? [];
+    const basics = pairBasics(ctx, target.pair);
+    const targetMarketFares = marketFares(target.km, ctx.X);
+    const before = passengersByRoute;
+    return (fareRatio: number) => {
+      const fareRatios = { ...target.route.fareRatios, [c]: fareRatio };
+      const changed: PreparedRoute = { ...target, route: { ...target.route, fareRatios }, fares: routeFares(fareRatios, targetMarketFares) };
+      const routes = [...onPair];
+      routes[onPairIndex] = changed;
+      // Nur Klasse `c` des Paars neu aufteilen; die übrigen Klassen bleiben.
+      const fresh = new Map<string, Record<CabinClass, number>>();
+      splitPair(ctx, target.pair, routes, viaHub, [c], fresh, new Map(), basics);
+      const passengers = new Map(before);
+      for (const p of routes) {
+        const key = routeKey(p);
+        passengers.set(key, { ...(before.get(key) as Record<CabinClass, number>), [c]: (fresh.get(key) as Record<CabinClass, number>)[c] });
+      }
+      const prepared = [...ctx.prepared];
+      prepared[index] = changed;
+      const preparedByPair = new Map(ctx.preparedByPair);
+      preparedByPair.set(target.pair, routes);
+      return { ctx: { ...ctx, prepared, preparedByPair } as MarketContext, passengers };
+    };
+  };
+
+  return {
+    result: () => resultOf(context, passengersByRoute),
+    routeFigures: (routeId) => figuresOf(context, passengersByRoute).find((r) => r.routeId === routeId),
+    curve(routeId, c) {
+      const at = changedAt(routeId, c);
+      return (fareRatio) => {
+        const { ctx, passengers } = at(fareRatio);
+        return resultOf(ctx, passengers);
+      };
+    },
+    set(routeId, c, fareRatio) {
+      const { ctx, passengers } = changedAt(routeId, c)(fareRatio);
+      context = ctx;
+      passengersByRoute = passengers;
+    },
   };
 }
 

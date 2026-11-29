@@ -387,7 +387,8 @@ function faresFor(state: ReturnType<typeof modelGame>['state'], g: Game, route: 
   const classes = CABIN_CLASSES.filter((c) => ((plane.config as unknown as Record<string, number>)?.[c] ?? 0) > 0);
   const market = routeMarketFares(state, route);
   if (st.price !== 'best') return pricesAtLevel(market, st.price, classes);
-  const best = routeBestFares(state, { route, isNew, startMonth: g.startMonth });
+  // Bester Preis für Direktgäste wie bis E118 (ohne Netz-Rechnung): hält die Spieltest-Reihen vergleichbar und schnell.
+  const best = routeBestFares(state, { route, isNew, startMonth: g.startMonth }, { network: false });
   const out: Record<string, number> = pricesAtLevel(market, 1, classes);
   for (const c of classes) if (best[c]) out[c] = best[c]!.fare;
   return out;

@@ -5,7 +5,9 @@
  *   Monatsabschluss, R2): Hauptzahl „Expected weekly profit“ nach dem Anlauf, Nebenzahlen „First month“, „before
  *   aircraft costs“ und „Full aircraft at market fare“ (4.12, E26, E57), je Klasse Marktpreis, Preisniveau,
  *   Satisfaction, Fluggäste und Gewinnschwelle (4.11) bei erwarteter und voller Auslastung.
- * - `routeBestFares` liefert je Klasse den gewinnbesten Preis (4.10).
+ * - `routeBestFares` liefert je Klasse den gewinnbesten Preis (4.10); mit Drehkreuzen für das ganze Netz samt Umsteigern
+ *   (E118).
+ * - `networkFareAdjuster` setzt den besten Preis aller Strecken für den nächsten Monat („Auto adjust fares“, E118).
  * - `routeMarket` liefert Planer Schritt 1 die Marktgröße des Paars mit allen Teilen (Paket 4.7c, 3.6).
  * - `routeMarketFares` / `pricesAtLevel` setzen Preise über ein Preisniveau für alle Klassen („Adjust All“, Startpreis
  *   = Marktpreis, E23).
@@ -21,6 +23,8 @@ import { CABIN_CLASSES, RAMP_MONTHS, type CabinClass } from '../model/constants'
 import {
   bestFareRatio,
   breakEvenFareLevel,
+  clampFareRatio,
+  localBestFareRatio,
   fareVsMarket,
   fullAircraftRevenue,
   loadFactor,
@@ -31,6 +35,7 @@ import {
 import { establishedRouteBonus } from '../model/marketSplit';
 import {
   monthOperations,
+  networkPricer,
   pairMarket,
   plannerRouteFigures,
   routeClassPassengersCurve,
@@ -230,25 +235,140 @@ export function routeForecast(state: ModelState, planned: PlannedRoute): RouteFo
   };
 }
 
+/** Hat die Gesellschaft Drehkreuze? Dann füllen Umsteiger freie Sitze, und der beste Preis gilt fürs Netz (E118). */
+const hasTransferHubs = (state: ModelState): boolean =>
+  (state.companies.find((c) => c.id === PLAYER_ID)?.hubs ?? []).length > 0;
+
 /**
- * Bester Preis je Klasse mit Sitzen (4.10): Direktgäste nach dem Anlauf, alle anderen Preise und Angebote fest, Kosten
- * je Fluggast der Klasse. Hängt nicht vom eingestellten Preis der Klasse ab (jede Klasse ist ein eigener Markt, 3.7).
+ * Bester Preis je Klasse mit Sitzen (4.10) nach dem Anlauf, alle anderen Preise und Angebote fest, Kosten je Fluggast der
+ * Klasse. Ohne Drehkreuze zählen die Direktgäste der Strecke (`bestFareRatio`). Mit Drehkreuzen zählt das Ergebnis des
+ * ganzen Netzes samt Umsteigern (`networkPricer`, E118): Ein höherer Preis gibt Sitze frei, auf die Umsteiger kommen,
+ * und ihr Erlös zählt auch auf den Zubringer-Strecken; gesucht wird ab dem besten Preis für Direktgäste. Mit
+ * `network: false` nur die Direktgäste (Spieltest-Strategie „best“ wie bis E118). Hängt nicht vom eingestellten Preis
+ * der Klasse ab (jede Klasse ist ein eigener Markt, 3.7).
  */
-export function routeBestFares(state: ModelState, planned: PlannedRoute): Partial<Record<CabinClass, ClassBestFare>> {
+export function routeBestFares(
+  state: ModelState,
+  planned: PlannedRoute,
+  options: { readonly network?: boolean } = {},
+): Partial<Record<CabinClass, ClassBestFare>> {
   if (departuresPerWeek(planned.route) <= 0) return {};
   const id = routeIdOf(planned);
   const { established } = plannerStates(state, planned);
   const own = established.companies.find((c) => c.id === PLAYER_ID)?.routes.find((r) => r.id === id) as RouteState;
   const figures = plannerRouteFigures(established, PLAYER_ID, id, own.departuresPerWeek);
   const fares = marketFares(routeKm(planned.route, state.airports), state.month);
+  const network = options.network !== false && hasTransferHubs(established) ? networkPricer(established, PLAYER_ID) : null;
   const out: Partial<Record<CabinClass, ClassBestFare>> = {};
   for (const c of CABIN_CLASSES) {
     if (!(figures.offeredSeats[c] > 0)) continue;
     const curve = routeClassPassengersCurve(established, PLAYER_ID, id, c);
-    const fareRatio = bestFareRatio(curve, fares[c], figures.costPerPassenger[c] ?? 0);
+    const direct = bestFareRatio(curve, fares[c], figures.costPerPassenger[c] ?? 0);
+    const fareRatio = network ? localBestFareRatio(network.curve(id, c), direct) : direct;
     out[c] = { fareRatio, fare: fareRatio * fares[c] };
   }
   return out;
+}
+
+/** Was der Planer mit Umsteigern zeigt (E118). */
+export interface PlannedNetwork {
+  /** Ergebnis aller Strecken des Spielers je Woche. */
+  readonly weeklyResult: number;
+  /** Die geplante Strecke mit Umsteigern: Ergebnis je Woche (mit ihrem Erlös-Anteil und ihren Kosten). */
+  readonly routeResult: number;
+  /** Umsteiger je Woche auf der geplanten Strecke, alle Klassen. */
+  readonly routeTransferPassengers: number;
+  /** (Direktgäste + Umsteiger) / Sitze der geplanten Strecke. */
+  readonly routeLoadFactor: number;
+}
+
+/**
+ * Netz des Spielers mit Umsteigern (3.13), wenn die geplante Strecke nach dem Anlauf so fliegt wie geplant; Preise ab
+ * X+1, ohne Störungen (`networkPricer`). Die Prognose des Planers (`routeForecast`) zählt nur Direktgäste; diese Zahlen
+ * zeigen, was Umsteiger dazu bringen, und was „Set best fares“ mit Drehkreuz am größten macht (E118). Ohne Abflüge
+ * oder ohne Drehkreuz `null`.
+ */
+export function plannedNetwork(state: ModelState, planned: PlannedRoute): PlannedNetwork | null {
+  if (departuresPerWeek(planned.route) <= 0 || !hasTransferHubs(state)) return null;
+  const pricer = networkPricer(plannerStates(state, planned).established, PLAYER_ID);
+  const route = pricer.routeFigures(routeIdOf(planned));
+  if (!route) return null;
+  let seats = 0;
+  let direct = 0;
+  let transfer = 0;
+  for (const c of CABIN_CLASSES) {
+    seats += route.offeredSeats[c];
+    direct += route.passengers[c];
+    transfer += route.transferPassengers[c];
+  }
+  return {
+    weeklyResult: pricer.result(),
+    routeResult: route.result,
+    routeTransferPassengers: transfer,
+    routeLoadFactor: seats > 0 ? loadFactor(direct + transfer, seats) : 0,
+  };
+}
+
+/** Neue Preise einer Strecke aus „Auto adjust fares“. */
+export interface AdjustedRouteFares {
+  readonly routeId: string;
+  /** Preise in $ des Monats je Klasse mit Sitzen (gerundet), gelten ab dem nächsten Monat. */
+  readonly prices: Record<string, number>;
+}
+
+/** Schrittweise Rechnung für „Auto adjust fares“, damit die Oberfläche zwischen den Strecken zeichnen kann. */
+export interface NetworkFareAdjuster {
+  /** Strecken in der Reihenfolge der Rechnung. */
+  readonly routeIds: readonly string[];
+  /** Ergebnis aller Strecken je Woche vor der Anpassung (Preise ab dem nächsten Monat, mit Umsteigern). */
+  readonly before: number;
+  /** Rechnet die nächste Strecke; `null`, wenn alle fertig sind. */
+  next(): AdjustedRouteFares | null;
+  /** Ergebnis aller Strecken je Woche mit den bisher gerechneten Preisen. */
+  result(): number;
+}
+
+/**
+ * „Auto adjust fares“ (E118): je Strecke und Klasse der Preis mit dem größten Ergebnis des ganzen Netzes im nächsten
+ * Monat, in dem die neuen Preise gelten: Alter aller Strecken + 1 (Anlauf, 3.12), Umsteiger (3.13), Rivalen fest, ohne
+ * Störungen (`networkPricer`). Strecke für Strecke in fester Reihenfolge (Id); jede rechnet mit den schon gesetzten
+ * Preisen der vorigen. Start der Suche ist der eingestellte Preis.
+ */
+export function networkFareAdjuster(state: ModelState, routes: readonly Pick<SimulatedRoute, 'id' | 'origin' | 'destination'>[]): NetworkFareAdjuster {
+  const nextMonth: ModelState = {
+    ...state,
+    companies: state.companies.map((c) => ({ ...c, routes: c.routes.map((r) => ({ ...r, ageMonths: r.ageMonths + 1 })) })),
+  };
+  const pricer = networkPricer(nextMonth, PLAYER_ID);
+  const player = nextMonth.companies.find((c) => c.id === PLAYER_ID);
+  const planes = new Map((player?.aircraft ?? []).map((p) => [p.id, p]));
+  const byId = new Map(routes.map((r) => [r.id, r]));
+  const modelRoutes = [...(player?.routes ?? [])].filter((r) => byId.has(r.id)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const before = pricer.result();
+  let i = 0;
+  return {
+    routeIds: modelRoutes.map((r) => r.id),
+    before,
+    result: () => pricer.result(),
+    next() {
+      const route = modelRoutes[i++];
+      if (!route) return null;
+      const km = routeKm(byId.get(route.id) as Pick<SimulatedRoute, 'origin' | 'destination'>, state.airports);
+      const fares = marketFares(km, state.month);
+      const seats = planes.get(route.aircraftId)?.seats ?? {};
+      const current = route.nextFareRatios ?? route.fareRatios;
+      const prices: Record<string, number> = {};
+      for (const c of CABIN_CLASSES) {
+        if (!((seats[c] ?? 0) > 0)) continue;
+        const ratio = localBestFareRatio(pricer.curve(route.id, c), current?.[c] ?? 1);
+        const price = Math.max(1, Math.round(ratio * fares[c]));
+        // Gespeichert wird der gerundete Preis; mit ihm rechnet die nächste Strecke.
+        pricer.set(route.id, c, clampFareRatio(price / fares[c]));
+        prices[c] = price;
+      }
+      return { routeId: route.id, prices };
+    },
+  };
 }
 
 /**

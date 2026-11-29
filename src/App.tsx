@@ -2046,6 +2046,11 @@ export default function App() {
     setRoutes(prev => prev.map(r => (r.id !== id ? r : { ...r, ticketPrices: pricing })));
   }, []);
 
+  /** "Auto adjust fares": new fares of many routes at once, from next month (E118). */
+  const handleUpdatePricingMany = React.useCallback((fares: Record<string, Record<string, number>>) => {
+    setRoutes(prev => prev.map(r => (fares[r.id] ? { ...r, ticketPrices: fares[r.id] } : r)));
+  }, []);
+
   const handlePurchase = (
     aircraft: Aircraft, 
     quantity: number, 
@@ -2613,6 +2618,7 @@ export default function App() {
                           onEditCabinServices={setEditingCabinRouteId}
                           onEditFinancials={setEditingPricingRouteId}
                           onUpdatePricing={handleUpdatePricing}
+                          onUpdatePricingMany={handleUpdatePricingMany}
                           routeMonths={routeMonths}
                           routeTransfers={network.flowsByRoute}
                           model={plannerModel}
