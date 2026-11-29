@@ -86,7 +86,7 @@ export interface AssignmentIssue {
 
 /** Something that changes with the move but does not stop it. */
 export interface AssignmentNote {
-  kind: 'seats' | 'cabin' | 'service' | 'flight-time' | 'times';
+  kind: 'seats' | 'cabin' | 'service' | 'flight-time' | 'times' | 'flights';
   message: string;
 }
 
@@ -302,12 +302,17 @@ function tripText(t: LabelledTrip): string {
  * With `allowShift` the moved timetables may move together, all by the same
  * amount: the check then looks for the time closest to the current one at
  * which they fit, and keeps the current times when they fit already.
+ *
+ * With `allowRepack`, when no common shift helps (above all a class with a
+ * longer turnaround, regional to narrowbody), every flight is re-timed on its
+ * own (repackTrips): moved only as far later as it must, dropped if it no
+ * longer fits. A route left without any flight still blocks the move.
  */
 export function checkReassignment(
   moving: RouteLike[],
   plane: PlaneLike,
   ctx: AssignmentContext,
-  options: { allowShift?: boolean } = {}
+  options: { allowShift?: boolean; allowRepack?: boolean } = {}
 ): AssignmentCheck {
   const issues: AssignmentIssue[] = [];
   const notes: AssignmentNote[] = [];
@@ -370,15 +375,51 @@ export function checkReassignment(
       if (checkOverlap(a.start, a.end, b.start, b.end)) selfConflicts.push(`${tripText(own[i])} overlaps ${tripText(own[j])}`);
     }
   }
-  pushConflicts(issues, selfConflicts, `On ${plane.registration} these flights take longer and overlap`);
-
   let shifts: number[] | undefined;
   let shift: number | undefined;
-  if (options.allowShift && moving.length > 0) {
-    const trips = patches.flatMap(p => p.schedule);
-    shifts = selfConflicts.length > 0 ? [] : findOpenShifts(trips, occupied);
+  let resolved = false;
+  if (options.allowShift && moving.length > 0 && selfConflicts.length === 0) {
+    shifts = findOpenShifts(patches.flatMap(p => p.schedule), occupied);
     shift = nearestShift(shifts);
-    if (selfConflicts.length === 0 && shift === undefined) {
+    if (shift !== undefined) {
+      resolved = true;
+      if (shift) {
+        patches = patches.map(p => ({ ...p, schedule: shiftTrips(p.schedule, shift!) }));
+        const later = shift <= WEEK_MIN / 2;
+        notes.push({
+          kind: 'times',
+          message: `${plane.registration} is busy at the current times: every departure moves ${formatDuration(later ? shift : WEEK_MIN - shift)} ${later ? 'later' : 'earlier'}.`
+        });
+      }
+    }
+  }
+  // Re-timed flight by flight: a longer turnaround (regional 30 min, narrowbody 60) or the aircraft's own flights make
+  // the old times impossible. Each flight moves only as far later as it must; one that no longer fits is dropped.
+  if (!resolved && options.allowRepack && moving.length > 0) {
+    const packed = repackTrips(patches, occupied);
+    if (packed.patches.every(p => p.schedule.length > 0)) {
+      resolved = true;
+      patches = packed.patches;
+      shifts = undefined;
+      shift = undefined;
+      if (packed.moved > 0) {
+        notes.push({
+          kind: 'times',
+          message: `New timetable on ${plane.registration}: ${plural(packed.moved, 'departure')} ${packed.moved === 1 ? 'moves' : 'move'} up to ${formatDuration(packed.maxDelay)} later to fit its turnaround and other flights.`
+        });
+      }
+      if (packed.dropped > 0) {
+        notes.push({
+          kind: 'flights',
+          message: `${packed.dropped} of ${packed.total} weekly flights no longer fit on ${plane.registration} and are dropped (${packed.total - packed.dropped} remain).`
+        });
+      }
+    }
+  }
+  if (!resolved) {
+    pushConflicts(issues, selfConflicts, `On ${plane.registration} these flights take longer and overlap`);
+    if (options.allowShift && moving.length > 0 && selfConflicts.length === 0) {
+      const trips = patches.flatMap(p => p.schedule);
       const block = trips.length > 0 ? blockMinutes(trips[0]) : 0;
       issues.push({
         kind: 'timetable',
@@ -386,26 +427,18 @@ export function checkReassignment(
           ? `${plane.registration} has no free time for all ${trips.length} flights (${formatDuration(block)} each) at any start time.`
           : `${plane.registration} has no free time for these ${trips.length} flights at any common start time. Move fewer routes, or one at a time.`
       });
-    }
-    if (shift) {
-      patches = patches.map(p => ({ ...p, schedule: shiftTrips(p.schedule, shift!) }));
-      const later = shift <= WEEK_MIN / 2;
-      notes.push({
-        kind: 'times',
-        message: `${plane.registration} is busy at the current times: every departure moves ${formatDuration(later ? shift : WEEK_MIN - shift)} ${later ? 'later' : 'earlier'}.`
-      });
-    }
-  } else if (occupied.length > 0) {
-    const busy: string[] = [];
-    for (const t of labelled(patches)) {
-      for (const occ of occupied) {
-        if (checkOverlap(t.interval.start, t.interval.end, occ.start, occ.end)) {
-          busy.push(`${tripText(t)} overlaps a flight ${plane.registration} already flies (${formatWeekMinute(occ.start)})`);
-          break;
+    } else if (!options.allowShift && occupied.length > 0) {
+      const busy: string[] = [];
+      for (const t of labelled(patches)) {
+        for (const occ of occupied) {
+          if (checkOverlap(t.interval.start, t.interval.end, occ.start, occ.end)) {
+            busy.push(`${tripText(t)} overlaps a flight ${plane.registration} already flies (${formatWeekMinute(occ.start)})`);
+            break;
+          }
         }
       }
+      pushConflicts(issues, busy, `${plane.registration} is already busy`);
     }
-    pushConflicts(issues, busy, `${plane.registration} is already busy`);
   }
 
   // --- Slots ---
@@ -468,6 +501,59 @@ export function checkReassignment(
   });
 
   return { ok: issues.length === 0, issues, notes, patches, ...(shifts ? { shifts, shift } : {}) };
+}
+
+/** "two departures", "one departure". */
+function plural(n: number, word: string): string {
+  const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  return `${n >= 0 && n <= 10 ? words[n] : n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** How far a flight may move later when the timetable is re-timed for another aircraft. */
+export const REPACK_MAX_DELAY_MIN = 6 * 60;
+
+/**
+ * Re-times the moved routes' flights for the new aircraft, one by one in the
+ * order of the week: each keeps its start if it is free, otherwise moves later
+ * in 5-minute steps (at most REPACK_MAX_DELAY_MIN) until it touches neither the
+ * aircraft's other flights (`occupied`) nor a flight already placed. A flight
+ * that finds no time is dropped. Flight numbers stay with their flights.
+ */
+export function repackTrips(
+  patches: RoutePatch[],
+  occupied: Interval[]
+): { patches: RoutePatch[]; total: number; dropped: number; moved: number; maxDelay: number } {
+  const items = patches
+    .flatMap((p, pi) => p.schedule.map(trip => ({ pi, trip, start: tripStartMinute(trip), len: blockMinutes(trip) })))
+    .sort((a, b) => a.start - b.start || a.pi - b.pi);
+  const busy: Interval[] = [...occupied];
+  const placed: { pi: number; trip: TripRecord; start: number; delay: number }[] = [];
+  const free = (start: number, len: number) => busy.every(b => !checkOverlap(start, start + len, b.start, b.end));
+  for (const it of items) {
+    if (it.len >= WEEK_MIN) continue;
+    for (let delay = 0; delay <= REPACK_MAX_DELAY_MIN; delay += 5) {
+      const start = it.start + delay;
+      if (free(start, it.len)) {
+        busy.push({ start, end: start + it.len });
+        placed.push({ pi: it.pi, trip: it.trip, start, delay });
+        break;
+      }
+    }
+  }
+  const out = patches.map((p, pi) => {
+    const schedule = placed
+      .filter(x => x.pi === pi)
+      .sort((a, b) => a.start - b.start)
+      .map(x => ({ ...x.trip, ...minuteToTripStart(x.start) }));
+    return { ...p, schedule, weeklyFlights: schedule.length };
+  });
+  return {
+    patches: out,
+    total: items.length,
+    dropped: items.length - placed.length,
+    moved: placed.filter(x => x.delay > 0).length,
+    maxDelay: placed.reduce((m, x) => Math.max(m, x.delay), 0),
+  };
 }
 
 function pushConflicts(issues: AssignmentIssue[], lines: string[], heading: string) {

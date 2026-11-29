@@ -26,6 +26,11 @@ Offen aus diesem Stand: (a) `SPEZIFIKATION.md` 4.12 nennt die Planer-Hauptzahl �
 (b) Soll die KI (7.6) oder eine Spieltest-Strategie den Netz-Preis nutzen? Ändert die Balance, nur mit Spieltest.
 (c) Rechenzeit großer Netze (über 100 Strecken) im Browser messen.
 
+Stand: 29.11.2026 · Wunsch im Chat (kein Paket, E118): Tausch Regional → Narrowbody ging nicht, weil der dicht
+geplante Flugplan mit der längeren Wendezeit (30 → 60 min) überlappte. „Change aircraft“ plant die Flüge jetzt einzeln
+neu (`repackTrips` in `src/lib/aircraftAssignment.ts`) und zeigt vorher, was sich ändert. Tests: 1 292 grün, Lint ohne
+Fehler. Im Browser geprüft (Jet Age: F27 → Caravelle mit Slot-Kauf, normaler und dichter Flugplan).
+
 Stand: 29.11.2026 · Wünsche im Chat (Oberfläche, kein Paket, E114–E117): (1) Codes als Links
 (`src/components/ui/EntityLink.tsx`): Flughafen, Flugnummer, Kennzeichen, KI-Airline; Flughafenseite zeigt „Your routes
 here“. (2) Ein Dialog „Change aircraft“ (`src/components/AircraftReassign.tsx`): Strecken per Häkchen, gemeinsame

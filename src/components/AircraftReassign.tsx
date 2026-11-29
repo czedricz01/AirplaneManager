@@ -6,7 +6,10 @@
  * to move and picks the new aircraft from one list:
  *
  *   - "Fits": it can take them over now. If it is busy at the current
- *     times, all moved flights shift together to the nearest free time.
+ *     times, all moved flights shift together to the nearest free time; if
+ *     that cannot work (a longer turnaround, regional to narrowbody), each
+ *     flight is re-timed on its own and those that no longer fit are dropped
+ *     ("fewer flights", shown before the click).
  *   - "Needs slots": only slots of its class are missing (a change of class,
  *     e.g. regional to narrowbody). One button buys them and moves the routes.
  *   - "Not possible": range, runway, hub or no free time; the reasons are listed.
@@ -49,7 +52,7 @@ export function CheckDetails({ check, hideSlots = false }: { check: AssignmentCh
       ))}
       {check.notes.map((note, i) => (
         <div key={`n${i}`} className="flex gap-2 items-start text-2xs text-muted leading-snug">
-          {note.kind === 'times' ? <Clock size={12} className="shrink-0 mt-0.5" /> : <Info size={12} className="shrink-0 mt-0.5" />}
+          {note.kind === 'times' || note.kind === 'flights' ? <Clock size={12} className="shrink-0 mt-0.5" /> : <Info size={12} className="shrink-0 mt-0.5" />}
           <span>{note.message}</span>
         </div>
       ))}
@@ -112,7 +115,7 @@ export function ChangeAircraftDialog({
     return fleet
       .filter(p => p.registration !== source.registration)
       .map(plane => {
-        const check = checkReassignment(moving, plane, ctx, { allowShift: true });
+        const check = checkReassignment(moving, plane, ctx, { allowShift: true, allowRepack: true });
         const blocking = check.issues.filter(i => i.kind !== 'slots');
         const slotIssues = check.issues.filter(i => i.kind === 'slots' && i.airportId && i.slotKind && i.missing);
         let verdict: Verdict = check.ok ? 'fits' : 'no';
@@ -154,7 +157,9 @@ export function ChangeAircraftDialog({
   const row = (c: Candidate) => {
     const selected = c.plane.registration === selectedReg;
     const badge = c.verdict === 'fits'
-      ? <Badge tone="good"><Check size={10} /> Fits{c.check.notes.some(n => n.kind === 'times') ? ' · new times' : ''}</Badge>
+      ? c.check.notes.some(n => n.kind === 'flights')
+        ? <Badge tone="warn"><Check size={10} /> Fits · fewer flights</Badge>
+        : <Badge tone="good"><Check size={10} /> Fits{c.check.notes.some(n => n.kind === 'times') ? ' · new times' : ''}</Badge>
       : c.verdict === 'slots'
         ? <Badge tone="warn"><Coins size={10} /> {c.purchase!.slots} slots · {formatCurrency(c.purchase!.total)}</Badge>
         : <Badge tone="neutral">Not possible</Badge>;
@@ -265,8 +270,9 @@ export function ChangeAircraftDialog({
           ) : (
             <>
               <p className="text-2xs text-muted leading-relaxed">
-                Flights keep their times where the aircraft is free; otherwise all of them shift together to the nearest
-                free time. Leg time and turnaround follow the new aircraft.
+                Flights keep their times where the aircraft is free. Otherwise they move to the nearest free time, and
+                with a longer turnaround (e.g. regional to narrowbody) the timetable is re-timed flight by flight; any
+                flight that no longer fits is listed before you confirm.
               </p>
               {possible.length === 0 ? (
                 <div className="p-4 border border-line bg-ground/30 text-2xs text-muted text-center">

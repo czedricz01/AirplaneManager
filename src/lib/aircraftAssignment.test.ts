@@ -6,8 +6,10 @@ import {
   AssignmentContext,
   PlaneLike,
   RouteLike,
+  REPACK_MAX_DELAY_MIN,
   checkReassignment,
   findOpenShifts,
+  repackTrips,
   idleAircraft,
   nearestShift,
   openShiftWindows,
@@ -279,4 +281,49 @@ test('openShiftWindows offers each free stretch of a day once', () => {
 
   // Nothing booked: the whole day, once.
   assert.deepEqual(openShiftWindows(trips, []), [{ from: 0, to: 1435 }]);
+});
+
+test('regional to narrowbody: a back-to-back timetable is re-timed instead of refused', () => {
+  const reg = plane('D-REG', { class: 'Regional', cruiseSpeed: 800 });
+  const nb = plane('D-NB', { class: 'Narrowbody' });
+  // Four round trips a day, back to back on the regional (turnaround 30): too tight for a narrowbody (60).
+  const tight = [1, 2, 3, 4, 5, 6, 7].flatMap(dayId => [0, 1, 2, 3].map(k => {
+    const m = 6 * 60 + k * 230;
+    return { id: `t${dayId}-${k}`, flightNumOut: String(100 + k), flightNumIn: String(200 + k), dayId, startHour: Math.floor(m / 60), startMin: m % 60, durMin: 80, turnoverMin: 30 };
+  }));
+  const r = route('r1', 'D-REG', { schedule: tight });
+  const plain = checkReassignment([r], nb, ctx([r], [reg, nb]), { allowShift: true });
+  assert.ok(plain.issues.some(i => i.kind === 'timetable'), 'without re-timing it does not fit');
+
+  const res = checkReassignment([r], nb, ctx([r], [reg, nb]), { allowShift: true, allowRepack: true });
+  assert.equal(res.issues.some(i => i.kind === 'timetable'), false, res.issues.map(i => i.message).join('; '));
+  assert.ok(res.notes.some(n => n.kind === 'times'));
+  const trips = res.patches[0].schedule;
+  // No two flights overlap on the new aircraft, and the flight numbers stay with their flights.
+  for (let i = 0; i < trips.length; i++) {
+    for (let j = i + 1; j < trips.length; j++) {
+      const a = tripStartMinute(trips[i]), b = tripStartMinute(trips[j]);
+      assert.ok(Math.abs(a - b) >= blockMinutes(trips[i]) || Math.abs(a - b) >= WEEK_MIN - blockMinutes(trips[i]), `${i}/${j} overlap`);
+    }
+  }
+  assert.ok(trips.every(t => t.turnoverMin === 60));
+  assert.equal(res.patches[0].weeklyFlights, trips.length);
+  const dropped = res.notes.find(n => n.kind === 'flights');
+  assert.equal(trips.length + (dropped ? Number(dropped.message.split(' ')[0]) : 0), 28);
+});
+
+test('repackTrips moves a flight only as far as it must and drops one that finds no time', () => {
+  const trip = (id: string, dayId: number, hour: number) => ({ id, flightNumOut: id, dayId, startHour: hour, startMin: 0, durMin: 80, turnoverMin: 60 });
+  const patch = { id: 'r1', origin: 'FRA', aircraft: 'D-NB', schedule: [trip('a', 1, 8), trip('b', 1, 9), trip('c', 2, 3)], weeklyFlights: 3, durMin: 80, turnoverMin: 60 };
+  // The aircraft is busy all Tuesday from 00:00 to 23:59: flight c finds no time within six hours.
+  const occupied = [{ start: 24 * 60, end: 48 * 60 - 1 }];
+  const res = repackTrips([patch], occupied);
+  assert.equal(res.total, 3);
+  assert.equal(res.dropped, 1);
+  assert.equal(res.moved, 1);
+  const [a, b] = res.patches[0].schedule;
+  assert.equal(b.flightNumOut, 'b');
+  assert.equal(tripStartMinute(b) - tripStartMinute(a), blockMinutes(a), 'b follows a directly');
+  assert.equal(res.patches[0].weeklyFlights, 2);
+  assert.ok(REPACK_MAX_DELAY_MIN >= 60);
 });
