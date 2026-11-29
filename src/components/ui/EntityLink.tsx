@@ -22,6 +22,11 @@ export interface EntityLinkHandlers {
   openAircraft?: (registration: string) => void;
   /** Opens a rival airline in the rivals view. */
   openRival?: (airlineId: string) => void;
+  /**
+   * Opens "Change aircraft" for an aircraft of the player's; `routeIds` are ticked at first (all its routes when
+   * left out). Not a code link, but the same kind of jump: one dialog for the whole game.
+   */
+  openChangeAircraft?: (registration: string, routeIds?: string[]) => void;
   /** Whether the registration belongs to the player's fleet. */
   ownsAircraft?: (registration: string) => boolean;
 }

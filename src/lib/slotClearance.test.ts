@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AirportInfrastructure } from './gameTypes';
-import { slotSalePrice, type AirportPricing } from './modelAirport';
-import { planUnusedSlotSale } from './slotClearance';
+import { slotBuyPrice, slotSalePrice, type AirportPricing } from './modelAirport';
+import { planSlotPurchase, planUnusedSlotSale } from './slotClearance';
 
 const PRICING: AirportPricing = { month: (1995 - 1960) * 12, completedResearch: [], milestoneSlotFactor: 1, rivalSlots: {} };
 
@@ -48,5 +48,27 @@ describe('Unbenutzte Slots verkaufen', () => {
     const plan = planUnusedSlotSale({ FRA: infra({ narrowbody: 7 }), LHR: infra({ narrowbody: 7 }) }, routes, fleet, PRICING);
     assert.equal(plan.lines.length, 0);
     assert.equal(plan.total, 0);
+  });
+});
+
+describe('Fehlende Slots für einen Flugzeugtausch kaufen', () => {
+  it('kauft die fehlenden Slots zum Kaufpreis und legt sie an', () => {
+    const plan = planSlotPurchase(
+      [{ airportId: 'FRA', kind: 'regional', missing: 7 }, { airportId: 'LHR', kind: 'regional', missing: 4 }],
+      { FRA: infra({}), LHR: infra({ regional: 3 }) }, PRICING, () => 5,
+    );
+    assert.equal(plan.possible, true);
+    assert.equal(plan.slots, 11);
+    assert.equal(plan.total, 11 * slotBuyPrice('regional', PRICING));
+    assert.equal(plan.airportManagement.FRA.slots.regional, 7);
+    assert.equal(plan.airportManagement.LHR.slots.regional, 7);
+  });
+
+  it('meldet, wenn der Flughafen nicht genug Slots hat, und ändert nichts', () => {
+    const am = { FRA: infra({}) };
+    const plan = planSlotPurchase([{ airportId: 'FRA', kind: 'narrowbody', missing: 5 }], am, { ...PRICING, rivalSlots: { FRA: 1e6 } }, () => 5);
+    assert.equal(plan.possible, false);
+    assert.match(plan.reason!, /FRA has no narrowbody slots for sale/);
+    assert.equal(plan.airportManagement, am);
   });
 });

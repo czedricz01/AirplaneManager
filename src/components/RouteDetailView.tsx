@@ -21,7 +21,6 @@ import { airportsMapAdjusted } from '../data/airportRegistry';
 
 import type { OwnedAircraft } from './MyFleetView';
 import { AircraftDetailsModal } from './AircraftDetailsModal';
-import { RouteAircraftPicker } from './AircraftReassign';
 
 // A stable default, so a missing prop does not invalidate the memos on every render.
 const NO_RIVAL_OFFERS: RouteOffer[] = [];
@@ -44,7 +43,7 @@ interface RouteDetailViewProps {
   currentMonth: number;
   onClose: () => void;
   onDelete: (id: string) => void;
-  /** "Change": the player picked `registration`; the new time slot is chosen next. */
+  /** No longer read: "Change" opens the game's one "Change aircraft" dialog (App, EntityLink context). */
   onReassignAircraft?: (routeId: string, registration: string) => void;
   onEditSchedule?: (routeId: string) => void;
   onEditCabinServices?: (routeId: string) => void;
@@ -54,17 +53,16 @@ interface RouteDetailViewProps {
 
 
 export function RouteDetailView({
-  route, routes, fleet, month, transferFlows, model, airportManagement,
+  route, routes, fleet, month, transferFlows, model,
   currentYear, currentMonth, rivalOffers = NO_RIVAL_OFFERS, cancellation,
-  onClose, onDelete, onReassignAircraft, onEditSchedule, onEditCabinServices, onEditFinancials,
+  onClose, onDelete, onEditSchedule, onEditCabinServices, onEditFinancials,
   airlineCode = ''
 }: RouteDetailViewProps) {
   const codePrefix = route.airlineCode || airlineCode;
   const flightNo = routeFlightNumber(route, airlineCode);
   const [showAircraftDetails, setShowAircraftDetails] = useState(false);
   const entityLinks = useEntityLinks();
-  const [isPickingAircraft, setIsPickingAircraft] = useState(false);
-  // Deleting a route cannot be undone, so the first click only arms the button.
+    // Deleting a route cannot be undone, so the first click only arms the button.
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const assignedAircraft = fleet?.find(ac => ac.registration === route.aircraft);
@@ -269,8 +267,8 @@ export function RouteDetailView({
                     <div className="flex items-center justify-end gap-2 mt-1">
                         <button onClick={() => (entityLinks.openAircraft ? entityLinks.openAircraft(assignedAircraft.registration) : setShowAircraftDetails(true))} className="text-2xs px-1.5 py-0.5 bg-raised hover:bg-raised text-ink transition-colors border border-line font-semibold">Details</button>
                         <button 
-                          onClick={() => setIsPickingAircraft(true)}
-                          disabled={!onReassignAircraft}
+                          onClick={() => entityLinks.openChangeAircraft?.(route.aircraft, [route.id])}
+                          disabled={!entityLinks.openChangeAircraft}
                           className="text-2xs px-1.5 py-0.5 bg-raised hover:bg-accent hover:text-on-accent text-ink font-semibold transition-all border border-line"
                         >
                           Change
@@ -561,20 +559,6 @@ export function RouteDetailView({
            />
          )}
       </>
-      {isPickingAircraft && onReassignAircraft && (
-        <RouteAircraftPicker
-          route={route}
-          fleet={fleet || []}
-          routes={routes}
-          airportManagement={airportManagement || {}}
-          airlineCode={airlineCode}
-          onClose={() => setIsPickingAircraft(false)}
-          onPick={(registration) => {
-            setIsPickingAircraft(false);
-            onReassignAircraft(route.id, registration);
-          }}
-        />
-      )}
     </div>
   );
 }

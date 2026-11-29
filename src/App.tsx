@@ -33,7 +33,7 @@ import { readJson, writeJson, readString, writeString, removeKey } from "./lib/s
 import { AccountScopeContext } from "./lib/accountScope";
 import { syncAllPendingConfigs } from "./lib/configStore";
 import { applyManagementUnlock, SLOT_CAPEX_LABEL } from "./lib/financeUtils";
-import type { SlotSalePlan } from "./lib/slotClearance";
+import type { SlotPurchasePlan, SlotSalePlan } from "./lib/slotClearance";
 import { EntityLinkProvider, type EntityLinkHandlers } from "./components/ui/EntityLink";
 import { regionsServed } from "./lib/chronicle";
 import { type Edition } from "./lib/newspaper";
@@ -176,6 +176,7 @@ const RouteScheduleEditView = React.lazy(() => import("./components/RouteSchedul
 const ConfigurePurchaseView = React.lazy(() => import("./components/ConfigurePurchaseView").then(m => ({ default: m.ConfigurePurchaseView })));
 const MyCompanyView = React.lazy(() => import("./components/MyCompanyView").then(m => ({ default: m.MyCompanyView })));
 const CompetitorsView = React.lazy(() => import("./components/CompetitorsView").then(m => ({ default: m.CompetitorsView })));
+const ChangeAircraftDialog = React.lazy(() => import("./components/AircraftReassign").then(m => ({ default: m.ChangeAircraftDialog })));
 const AircraftDetailsModal = React.lazy(() => import("./components/AircraftDetailsModal").then(m => ({ default: m.AircraftDetailsModal })));
 
 import { Aircraft, aircraftList } from "./data/aircraft";
@@ -1986,8 +1987,19 @@ export default function App() {
    * replaces only the fields the move changes, so figures the month end wrote
    * onto the route in the meantime are kept.
    */
-  const handleReassignRoutes = React.useCallback((patches: RoutePatch[], note: string) => {
+  const handleReassignRoutes = React.useCallback((patches: RoutePatch[], note: string, purchase?: SlotPurchasePlan) => {
     if (patches.length === 0) return;
+    // Slots the new aircraft's class needs, bought in the same click ("Change aircraft"): paid at once, like on
+    // the airport page. Only the airports the purchase touched are taken over.
+    if (purchase && purchase.possible && purchase.lines.length > 0) {
+      const touched = new Set(purchase.lines.map(l => l.airportId));
+      setAirportManagement(prev => {
+        const next = { ...prev };
+        for (const id of touched) next[id] = purchase.airportManagement[id];
+        return next;
+      });
+      spend(purchase.total, SLOT_CAPEX_LABEL);
+    }
     const byId = new Map(patches.map(p => [p.id, p]));
     setRoutes(prev => prev.map(r => {
       const p = byId.get(r.id);
@@ -2117,6 +2129,7 @@ export default function App() {
    * the one seen. Stable: the lists are read through refs.
    */
   const [linkedAircraftReg, setLinkedAircraftReg] = useState<string | null>(null);
+  const [changeAircraft, setChangeAircraft] = useState<{ registration: string; routeIds?: string[] } | null>(null);
   const [focusRivalId, setFocusRivalId] = useState<string | null>(null);
   const linkRoutesRef = useRef(routes);
   linkRoutesRef.current = routes;
@@ -2147,8 +2160,10 @@ export default function App() {
       setFocusRivalId(airlineId);
       setActiveWindow('competitors');
     },
+    openChangeAircraft: (registration, routeIds) => setChangeAircraft({ registration, routeIds }),
     ownsAircraft: (registration) => linkFleetRef.current.some(p => p.registration === registration),
   }), []);
+  const changeAircraftSource = changeAircraft ? fleet.find(p => p.registration === changeAircraft.registration) ?? null : null;
   const linkedAircraft = linkedAircraftReg ? fleet.find(p => p.registration === linkedAircraftReg) ?? null : null;
 
   /** The way out of a tab whose screen failed to render. */
@@ -3147,6 +3162,30 @@ export default function App() {
               allRoutes={routes}
               airportManagement={airportManagement}
               onReassignRoutes={handleReassignRoutes}
+            />
+          </React.Suspense>
+        )}
+
+        {/* "Change aircraft", from the aircraft page or the route page. Above the aircraft window. */}
+        {changeAircraftSource && changeAircraft && (
+          <React.Suspense fallback={null}>
+            <ChangeAircraftDialog
+              source={changeAircraftSource}
+              initialRouteIds={changeAircraft.routeIds}
+              fleet={fleet}
+              routes={routes}
+              airportManagement={airportManagement}
+              airlineCode={airlineCode}
+              pricing={airportPricing}
+              capital={capital}
+              onApply={handleReassignRoutes}
+              onPickTimes={(routeId, registration) => {
+                setLinkedAircraftReg(null);
+                setSelectedAirport(null);
+                setActiveWindow('routes');
+                handleReassignAircraft(routeId, registration);
+              }}
+              onClose={() => setChangeAircraft(null)}
             />
           </React.Suspense>
         )}

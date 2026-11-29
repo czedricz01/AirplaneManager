@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { AirportLink, RoutePair } from './ui/EntityLink';
+import { AirportLink, RoutePair, useEntityLinks } from './ui/EntityLink';
 import { formatCurrency, routeFlightNumber } from '../lib/format';
 import type { OwnedAircraft } from './MyFleetView';
 import { Plane, Wrench, ShieldAlert, ArrowLeftRight } from 'lucide-react';
@@ -12,7 +12,6 @@ import { InfoTooltip, GLOSSARY } from './InfoTooltip';
 import { Modal } from './ui/Modal';
 import { Details } from './ui/Details';
 import { conditionTone, CONDITION_TEXT_CLASS, CONDITION_BAR_CLASS } from '../lib/theme';
-import { AircraftSwapPanel } from './AircraftReassign';
 import type { AssignmentContext, RoutePatch } from '../lib/aircraftAssignment';
 
 interface Props {
@@ -29,10 +28,7 @@ interface Props {
   completedResearch?: readonly string[];
   /** Flight-number prefix for routes saved before they carried their own. */
   airlineCode?: string;
-  /**
-   * Everything the swap needs to check the other aircraft. Without
-   * `onReassignRoutes` the Swap button is not offered.
-   */
+  /** The fleet, for the upkeep figures. The other three are no longer read: "Change aircraft" lives in App. */
   fleet?: OwnedAircraft[];
   allRoutes?: any[];
   airportManagement?: AssignmentContext['airportManagement'];
@@ -53,9 +49,10 @@ const CLASS_ROWS: readonly (readonly [CabinClass, string])[] = [
 
 export function AircraftDetailsModal({
   plane, onClose, onRenovate, aircraftRoutes = [], onSelectRoute, onStartRoute, onSell, currentDateOffset, completedResearch = NO_RESEARCH,
-  airlineCode = '', fleet = [], allRoutes = [], airportManagement = {}, onReassignRoutes, layer
+  airlineCode = '', fleet = [], layer
 }: Props) {
-  const [isSwapping, setIsSwapping] = useState(false);
+  // "Change aircraft" is one dialog for the whole game (App); this page only opens it.
+  const { openChangeAircraft } = useEntityLinks();
 
   // Age, type appeal, cabin rating, value and sale price from the model (2.2, 2.4, 5.13, 8.11): the same figures the
   // month close prices this aircraft with and the sale credits (App.handleSellAircraft).
@@ -75,28 +72,6 @@ export function AircraftDetailsModal({
   }, []);
 
   const safeName = (plane.manufacturer + ' ' + plane.type).split('/').join('-').split('\\').join('-');
-
-  if (isSwapping && onReassignRoutes) {
-    return (
-      <Modal open layer={layer} onClose={onClose} size="xl" title={`Swap ${plane.registration}`} icon={<ArrowLeftRight size={20} />}>
-        <AircraftSwapPanel
-          plane={plane}
-          fleet={fleet}
-          routes={allRoutes}
-          airportManagement={airportManagement}
-          airlineCode={airlineCode}
-          onBack={() => setIsSwapping(false)}
-          onSwap={(patches, replacement) => {
-            onReassignRoutes(
-              patches,
-              `${replacement.registration} now flies the ${patches.length} route${patches.length === 1 ? '' : 's'} of ${plane.registration}`
-            );
-            setIsSwapping(false);
-          }}
-        />
-      </Modal>
-    );
-  }
 
   return (
     <Modal open layer={layer} onClose={onClose} size="xl" title={plane.registration} icon={<Plane size={20} />}>
@@ -326,14 +301,14 @@ export function AircraftDetailsModal({
                 )}
               </div>
               <div className="flex gap-2 shrink-0">
-                {onReassignRoutes && (
+                {openChangeAircraft && (
                   <button
-                    onClick={() => setIsSwapping(true)}
+                    onClick={() => openChangeAircraft(plane.registration)}
                     disabled={aircraftRoutes.length === 0}
-                    title={aircraftRoutes.length === 0 ? 'This aircraft flies no routes to hand over.' : 'Hand all routes of this aircraft to an idle one.'}
+                    title={aircraftRoutes.length === 0 ? 'This aircraft flies no routes to hand over.' : 'Move some or all routes of this aircraft to another one.'}
                     className="px-3 py-3 bg-surface text-ink font-semibold uppercase tracking-label hover:bg-accent hover:text-on-accent transition-all text-2xs border border-line rounded-sm flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-raised disabled:hover:text-ink"
                   >
-                    <ArrowLeftRight size={12} /> Swap
+                    <ArrowLeftRight size={12} /> Change aircraft
                   </button>
                 )}
                 <button

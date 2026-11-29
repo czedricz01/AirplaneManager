@@ -78,11 +78,15 @@ export interface AssignmentContext {
 export interface AssignmentIssue {
   kind: 'airport' | 'range' | 'runway' | 'hub' | 'timetable' | 'slots';
   message: string;
+  /** For `slots`: where and how many of which class are missing, so the dialog can offer to buy them. */
+  airportId?: string;
+  slotKind?: 'regional' | 'narrowbody' | 'widebody';
+  missing?: number;
 }
 
 /** Something that changes with the move but does not stop it. */
 export interface AssignmentNote {
-  kind: 'seats' | 'cabin' | 'service' | 'flight-time';
+  kind: 'seats' | 'cabin' | 'service' | 'flight-time' | 'times';
   message: string;
 }
 
@@ -105,9 +109,10 @@ export interface AssignmentCheck {
   /** One per moved route, ready to merge onto the stored route. */
   patches: RoutePatch[];
   /**
-   * Only with `allowShift`: every shift of the whole timetable, in minutes
-   * (0 to WEEK_MIN - 5), at which it fits the aircraft's free time. The
-   * patch is already moved to the one closest to the current times.
+   * Only with `allowShift`: every shift of the moved timetables (all by the
+   * same amount), in minutes (0 to WEEK_MIN - 5), at which they fit the
+   * aircraft's free time. The patches are already moved to the one closest to
+   * the current times.
    */
   shifts?: number[];
   /** Only with `allowShift`: the shift the patch uses. */
@@ -294,8 +299,9 @@ function tripText(t: LabelledTrip): string {
  * flights, and too few rented slots when the plane's class needs different
  * slots than the aircraft it replaces.
  *
- * With `allowShift` (one route only) the timetable may move as a whole: the
- * check then looks for any time at which it fits instead of the current one.
+ * With `allowShift` the moved timetables may move together, all by the same
+ * amount: the check then looks for the time closest to the current one at
+ * which they fit, and keeps the current times when they fit already.
  */
 export function checkReassignment(
   moving: RouteLike[],
@@ -368,19 +374,26 @@ export function checkReassignment(
 
   let shifts: number[] | undefined;
   let shift: number | undefined;
-  if (options.allowShift && moving.length === 1) {
-    const trips = patches[0].schedule;
+  if (options.allowShift && moving.length > 0) {
+    const trips = patches.flatMap(p => p.schedule);
     shifts = selfConflicts.length > 0 ? [] : findOpenShifts(trips, occupied);
     shift = nearestShift(shifts);
     if (selfConflicts.length === 0 && shift === undefined) {
       const block = trips.length > 0 ? blockMinutes(trips[0]) : 0;
       issues.push({
         kind: 'timetable',
-        message: `${plane.registration} has no free time for all ${trips.length} flights (${formatDuration(block)} each) at any start time.`
+        message: moving.length === 1
+          ? `${plane.registration} has no free time for all ${trips.length} flights (${formatDuration(block)} each) at any start time.`
+          : `${plane.registration} has no free time for these ${trips.length} flights at any common start time. Move fewer routes, or one at a time.`
       });
     }
     if (shift) {
       patches = patches.map(p => ({ ...p, schedule: shiftTrips(p.schedule, shift!) }));
+      const later = shift <= WEEK_MIN / 2;
+      notes.push({
+        kind: 'times',
+        message: `${plane.registration} is busy at the current times: every departure moves ${formatDuration(later ? shift : WEEK_MIN - shift)} ${later ? 'later' : 'earlier'}.`
+      });
     }
   } else if (occupied.length > 0) {
     const busy: string[] = [];
@@ -415,7 +428,10 @@ export function checkReassignment(
     if (after > rented && after > before) {
       issues.push({
         kind: 'slots',
-        message: `${apId}: ${after} ${slotKey} slots per week needed, ${rented} rented. Buy ${after - rented} more at the airport first.`
+        message: `${apId}: ${after} ${slotKey} slots per week needed, ${rented} owned; ${after - rented} missing.`,
+        airportId: apId,
+        slotKind: slotKey as AssignmentIssue['slotKind'],
+        missing: after - rented
       });
     }
   }
