@@ -14,6 +14,11 @@
  * story from its era -- the jet age, jumbos, deregulation, alliances --
  * picked by the month, so the same month always prints the same paper.
  *
+ * Every kind of story has several wordings, and around it the paper prints
+ * letters, a quote, ads, the weather and a box of numbers (newspaperExtras).
+ * The real world and aviation news of the month is added when the paper is
+ * shown (data/news, NewspaperOverlay): `newsOffset` names the month.
+ *
  * Everything here is pure and deterministic: no randomness, no clock. The
  * month close gathers the facts; buildEdition only writes them up.
  */
@@ -21,6 +26,7 @@ import type { ChronicleEntry, DisruptionKind, RegionId } from './gameState';
 import { REGION_LABELS } from './marketing';
 import { eventScope, type EventRegion } from './eventSystem';
 import { CALENDAR_START_YEAR, formatCurrency, formatMonthLong, formatNumber } from './format';
+import { adsFor, lettersFor, numbersFor, quoteFor, variety, weatherFor, type Ad, type Letter, type NumbersBox, type Variety } from './newspaperExtras';
 
 // --- Rivals ------------------------------------------------------------------------
 
@@ -109,6 +115,8 @@ export interface EditionReport {
   transferPax?: number;
   reputation?: number;
   routeCount?: number;
+  /** The month's routes ("FRA–LHR"), for the letters and the numbers box. */
+  routes?: { name: string; profit: number; paxPerWeek?: number; capacity?: number }[];
 }
 
 export interface EditionInput {
@@ -140,6 +148,10 @@ export interface EditionInput {
   scenario?: { title: string; won: boolean; reason: string } | null;
   /** Names for airport codes in the rival column. */
   airportName?: (id: string) => string;
+  /** The airline's home airport, for the letters page. */
+  homeAirport?: string;
+  /** Every airline's capital after the close, the player marked `you`, for the numbers box. */
+  ranking?: { name: string; capital: number; you?: boolean }[];
   ticker?: {
     /** Jet fuel in dollars per litre, and its change on the month before, e.g. "+4.2%". */
     fuelPerLitre: number;
@@ -170,6 +182,13 @@ export interface Edition {
   lead: string;
   columns: { title: string; body: string }[];
   ticker: { label: string; value: string; trend?: string }[];
+  /** The month whose real world and aviation news the paper prints: the month just closed. */
+  newsOffset?: number;
+  letters?: Letter[];
+  quote?: { text: string; who: string } | null;
+  ads?: Ad[];
+  weather?: { region: string; text: string }[];
+  numbers?: NumbersBox;
 }
 
 export const MASTHEAD = 'The Aviation Times';
@@ -254,7 +273,35 @@ export const FILLER_STORIES: readonly Filler[] = [
   { from: 2010, to: 2100, headline: 'Greener Skies on the Agenda', subhead: 'Sustainable fuel trials and quieter engines take off',
     body: 'Airlines are under pressure to cut their emissions, and the first flights on alternative fuels are drawing crowds. The cost remains the sticking point.' },
   { from: 2012, to: 2100, headline: 'Boarding Pass in Your Pocket', subhead: 'Phones replace paper at the gate',
-    body: 'From check-in to boarding, the whole journey now fits on a phone. Airports are rebuilding their halls around fewer desks and more shops.' }
+    body: 'From check-in to boarding, the whole journey now fits on a phone. Airports are rebuilding their halls around fewer desks and more shops.' },
+  { from: 1960, to: 1969, headline: 'Stewardesses: The Face of the Airline', subhead: 'Uniforms by famous designers become a selling point',
+    body: 'Airlines now hire couturiers to dress their cabin crews. The uniforms change with the seasons, and the advertisements put them centre stage.' },
+  { from: 1960, to: 1975, headline: 'Airports Race to Lengthen Runways', subhead: 'The jets need more room to take off',
+    body: 'Cities from Rome to Rio are pouring concrete to keep their jet services. Those that cannot expand risk being left off the new route maps.' },
+  { from: 1965, to: 1980, headline: 'The Hijacking Epidemic', subhead: 'Airlines search for a way to stop air piracy',
+    body: 'Metal detectors and baggage searches are appearing at airports. Passengers grumble at the queues, but the hijackings are becoming rarer.' },
+  { from: 1970, to: 1985, headline: 'Charter Flights Bring the Sun to the Masses', subhead: 'Package holidays boom across Europe',
+    body: 'A fortnight on the Costa Brava now costs less than a week in a seaside guesthouse at home. Charter airlines fill every seat.' },
+  { from: 1975, to: 1990, headline: 'Concorde: Faster Than the Sun', subhead: 'Breakfast in London, breakfast again in New York',
+    body: 'The supersonic jet crosses the Atlantic in under three and a half hours. It remains the most glamorous seat in the sky, and the most expensive.' },
+  { from: 1980, to: 1995, headline: 'Computers Take Over the Booking Desk', subhead: 'Reservation systems span the globe',
+    body: 'A travel agent in Ohio can now see seats on a flight from Tokyo to Sydney. The airlines that own the systems hold a powerful advantage.' },
+  { from: 1983, to: 1998, headline: 'The Glass Cockpit Arrives', subhead: 'Screens replace dials on the flight deck',
+    body: 'New airliners carry two pilots and a row of computer displays. The flight engineer’s seat is disappearing.' },
+  { from: 1990, to: 2002, headline: 'Open Skies Over Europe', subhead: 'Any European airline may fly anywhere in the union',
+    body: 'Old monopolies are crumbling as Brussels frees the airline market. Fares between capitals are falling for the first time in decades.' },
+  { from: 1995, to: 2010, headline: 'The Rise of the Gulf Hubs', subhead: 'Desert airports connect East and West',
+    body: 'Carriers from the Gulf are building vast hubs halfway between Europe and Asia. Their new widebodies are filling up with connecting passengers.' },
+  { from: 2001, to: 2012, headline: 'Security Lines Grow Longer', subhead: 'Shoes off, liquids out, belts in the tray',
+    body: 'Air travel has become a ritual of screening and waiting. Airports are rebuilding to cope with the extra checks.' },
+  { from: 2005, to: 2025, headline: 'The Long-Haul Low-Cost Experiment', subhead: 'Budget airlines take on the oceans',
+    body: 'Cheap seats across the Atlantic and Pacific are back, now on fuel-efficient twins. Whether the model can make money is still debated.' },
+  { from: 2015, to: 2100, headline: 'Ultra-Long-Haul Flights Push the Limits', subhead: 'Twenty hours non-stop is no longer unusual',
+    body: 'New jets can link almost any two cities without a stop. Airlines are redesigning cabins for passengers who will spend a whole day aboard.' },
+  { from: 2018, to: 2100, headline: 'Electric Aircraft Take Their First Steps', subhead: 'Small battery planes fly short hops',
+    body: 'Start-ups promise silent, emission-free commuter flights. For now the batteries limit range, but the investment keeps coming.' },
+  { from: 2020, to: 2100, headline: 'Fleets Grow Greener', subhead: 'Old jets make way for efficient new ones',
+    body: 'Airlines are retiring four-engine aircraft years early. Each new twin burns a fifth less fuel per seat than the jet it replaces.' }
 ];
 
 /** The filler story for a month: among those of its year, chosen by the offset. */
@@ -285,44 +332,75 @@ const DISRUPTION_HEADLINES: Record<DisruptionKind, (name: string, ref: string) =
   weather: (_name, ref) => `Winter Storms Batter Flights${ref && ref in REGION_LABELS ? ` Across ${REGION_LABELS[ref as RegionId]}` : ''}`
 };
 
-/** The front-page story: the biggest news of the month, in the fixed order. */
-function pickStory(input: EditionInput, nextMonth: string, closedMonth: string): Story {
+/** The front-page story: the biggest news of the month, in the fixed order. Wording varies by the month (`v`). */
+function pickStory(input: EditionInput, nextMonth: string, closedMonth: string, v: Variety): Story {
   const name = input.airlineName || 'Your airline';
   const profit = input.report.totalProfit;
 
   const scenario = input.scenario;
   if (scenario) {
+    const t = scenario.title;
     return scenario.won
       ? {
           kind: 'scenario',
-          headline: `${name} Triumphs: ${scenario.title} Mission Accomplished`,
+          headline: v.pick([
+            `${name} Triumphs: ${t} Mission Accomplished`,
+            `Against the Odds, ${name} Conquers ${t}`,
+            `${t}: ${name} Delivers`,
+          ], 1),
           subhead: scenario.reason,
-          lead: `The board had set ${name} a target few thought it could meet, and in ${closedMonth} it met it. Shareholders are toasting the management; rivals are studying how it was done.`
+          lead: v.pick([
+            `The board had set ${name} a target few thought it could meet, and in ${closedMonth} it met it. Shareholders are toasting the management; rivals are studying how it was done.`,
+            `Doubters said it could not be done. In ${closedMonth} ${name} proved them wrong, and the ${t} challenge goes down as a triumph.`,
+            `Corks popped at head office as ${name} completed the ${t} challenge in ${closedMonth}. The industry is taking note.`,
+          ], 2),
         }
       : {
           kind: 'scenario',
-          headline: `${name} Falls Short: ${scenario.title} Ends in Failure`,
+          headline: v.pick([
+            `${name} Falls Short: ${t} Ends in Failure`,
+            `${t} Slips Away From ${name}`,
+            `Board Disappointed as ${name} Misses ${t} Target`,
+          ], 1),
           subhead: scenario.reason,
-          lead: `The ${scenario.title} challenge is over for ${name}, and the target was not met. The airline flies on, but in the boardroom questions are being asked about what went wrong.`
+          lead: `The ${t} challenge is over for ${name}, and the target was not met. The airline flies on, but in the boardroom questions are being asked about what went wrong.`,
         };
   }
 
   const crisis = (input.eventsStarted || []).find(isAdverse);
   if (crisis) {
+    const t = crisis.title;
+    const scope = eventScope(crisis);
     return {
       kind: 'crisis',
-      headline: crisis.regions?.length ? `${crisis.title} Hits Airlines${eventScope(crisis)}` : `${crisis.title} Rocks the Airline Industry`,
-      subhead: `Demand ${pct(crisis.demandMultiplier)}${eventScope(crisis)}${crisis.regions?.length ? '' : `, fuel ${pct(crisis.fuelMultiplier)}`}, and experts expect it to last ${plural(crisis.duration, 'month')}`,
-      lead: `${crisis.description ? `${crisis.description} ` : ''}Carriers everywhere are rewriting their plans for ${nextMonth}, and ${name} is no exception.`
+      headline: crisis.regions?.length
+        ? v.pick([`${t} Hits Airlines${scope}`, `${t}: Airlines${scope} Brace for Turbulence`], 3)
+        : v.pick([`${t} Rocks the Airline Industry`, `${t}: Airlines Brace for Turbulence`, `Airlines Reel as ${t} Strikes`, `${t} Sends Shockwaves Through Aviation`], 3),
+      subhead: `Demand ${pct(crisis.demandMultiplier)}${scope}${crisis.regions?.length ? '' : `, fuel ${pct(crisis.fuelMultiplier)}`}, and experts expect it to last ${plural(crisis.duration, 'month')}`,
+      lead: `${crisis.description ? `${crisis.description} ` : ''}${v.pick([
+        `Carriers everywhere are rewriting their plans for ${nextMonth}, and ${name} is no exception.`,
+        `Airline chiefs held emergency meetings this week; ${name} is said to be reviewing every route.`,
+        `Booking offices report cancellations by the hour as ${nextMonth} approaches.`,
+      ], 4)}`,
     };
   }
 
   if (input.strike) {
+    const morale = Math.round(input.strike.morale);
     return {
       kind: 'strike',
-      headline: `${name} Grounded as Staff Walk Out`,
-      subhead: `Unions call a strike for ${nextMonth}, with morale at ${Math.round(input.strike.morale)}`,
-      lead: `Crew and ground staff at ${name} have had enough. Until management answers the unions, not a single ${name} aircraft will leave the gate in ${nextMonth}.`
+      headline: v.pick([
+        `${name} Grounded as Staff Walk Out`,
+        `Strike! ${name} Crews Down Tools`,
+        `Unions Bring ${name} to a Standstill`,
+        `${name} Faces Walkout Over Pay and Morale`,
+      ], 5),
+      subhead: `Unions call a strike for ${nextMonth}, with morale at ${morale}`,
+      lead: v.pick([
+        `Crew and ground staff at ${name} have had enough. Until management answers the unions, not a single ${name} aircraft will leave the gate in ${nextMonth}.`,
+        `Picket lines formed outside the ${name} hangars this week. "We have been ignored for too long," one union official told this paper.`,
+        `Passengers holding ${name} tickets for ${nextMonth} are advised to make other plans: the unions say nobody will work until pay and conditions improve.`,
+      ], 6),
     };
   }
 
@@ -335,8 +413,12 @@ function pickStory(input: EditionInput, nextMonth: string, closedMonth: string):
     kind: 'disruption',
     headline: DISRUPTION_HEADLINES[d.kind](name, d.ref || ''),
     subhead: `${Math.round(d.cancelShare * 100)}% of affected flights in doubt for ${nextMonth}`,
-    lead: `${d.text} Passengers are being rebooked while ${name} weighs its options.`,
-    disruption: d
+    lead: `${d.text} ${v.pick([
+      `Passengers are being rebooked while ${name} weighs its options.`,
+      `Travellers face long queues at the transfer desks.`,
+      `${name} has apologised and promised refunds where flights cannot run.`,
+    ], 7)}`,
+    disruption: d,
   });
   const wide = frontPage.find(isWideDisruption);
   if (wide) return disruptionStory(wide);
@@ -345,9 +427,18 @@ function pickStory(input: EditionInput, nextMonth: string, closedMonth: string):
   if (milestone) {
     return {
       kind: 'milestone',
-      headline: `${name} Celebrates: ${milestone.title}`,
+      headline: v.pick([
+        `${name} Celebrates: ${milestone.title}`,
+        `Milestone Month: ${name} Reaches "${milestone.title}"`,
+        `${milestone.title}: A Proud Day for ${name}`,
+        `Another Feather in the Cap for ${name}`,
+      ], 8),
       subhead: milestone.detail || `A landmark month for ${name}`,
-      lead: `Champagne at head office: ${name} reached a new milestone in ${closedMonth}. ${milestone.detail ? `${milestone.detail} ` : ''}The board called it proof the strategy is working.`
+      lead: v.pick([
+        `Champagne at head office: ${name} reached a new milestone in ${closedMonth}. ${milestone.detail ? `${milestone.detail} ` : ''}The board called it proof the strategy is working.`,
+        `${closedMonth} will be remembered at ${name}: "${milestone.title}". ${milestone.detail ? `${milestone.detail} ` : ''}Staff received a thank-you note from the chairman.`,
+        `It was a month to frame and hang in the boardroom. ${name} reached "${milestone.title}" in ${closedMonth}, and its rivals noticed.`,
+      ], 9),
     };
   }
 
@@ -355,43 +446,51 @@ function pickStory(input: EditionInput, nextMonth: string, closedMonth: string):
   if (profitRecord) {
     return {
       kind: 'record',
-      headline: `Record Month for ${name}`,
+      headline: v.pick([
+        `Record Month for ${name}`,
+        `${name} Posts Its Best Month Ever`,
+        `Money Pours In at ${name}`,
+        `${name} Smashes Its Profit Record`,
+      ], 10),
       subhead: `Operating profit of ${formatCurrency(profit)} in ${closedMonth}`,
-      lead: `${name} has never earned more in a single month. ${profitRecord.text}`
+      lead: `${v.pick([`${name} has never earned more in a single month.`, `Analysts were left reaching for their calculators.`, `The accountants at ${name} had a busy, happy month.`], 11)} ${profitRecord.text}`,
     };
   }
   const history = (input.profitHistory || []).filter(Number.isFinite);
   if (profit < 0 && history.length >= 6 && profit < Math.min(...history)) {
     return {
       kind: 'record',
-      headline: `${name} Posts Its Worst Month Yet`,
+      headline: v.pick([`${name} Posts Its Worst Month Yet`, `Red Ink Floods ${name}`, `Record Loss Rocks ${name}`], 12),
       subhead: `An operating loss of ${formatCurrency(-profit)} in ${closedMonth}`,
-      lead: `Never has ${name} lost more in a single month. Shareholders will want to know what the board intends to do about it.`
+      lead: v.pick([
+        `Never has ${name} lost more in a single month. Shareholders will want to know what the board intends to do about it.`,
+        `The figures for ${closedMonth} make grim reading at ${name}. Insiders speak of route cuts and a hard look at the fleet.`,
+        `${name} bled money in ${closedMonth}. Creditors are watching; the board has promised a recovery plan.`,
+      ], 13),
     };
   }
 
   const single = frontPage.find(d => !isWideDisruption(d));
   if (single) return disruptionStory(single);
 
-  const expansion = (input.rivalMoves || [])
-    .filter(m => m.kind === 'expansion' || m.kind === 'founded')
-    .sort((a, b) => b.count - a.count || (a.airline < b.airline ? -1 : a.airline > b.airline ? 1 : 0))[0];
+  const expansion = topExpansion(input.rivalMoves);
   if (expansion) {
     const where = (id: string) => input.airportName?.(id) || id;
     const dests = listOf(expansion.destinations.map(where));
+    const a = expansion.airline;
     return {
       kind: 'rival',
       headline: expansion.kind === 'founded'
-        ? `${expansion.airline} Takes to the Skies`
+        ? v.pick([`${a} Takes to the Skies`, `New Kid on the Block: ${a}`, `${a} Joins the Fray`], 14)
         : expansion.count === 1
-          ? `${expansion.airline} Opens ${where(expansion.hub)} to ${where(expansion.destinations[0])}`
-          : `${expansion.airline} Spreads Its Wings`,
+          ? v.pick([`${a} Opens ${where(expansion.hub)} to ${where(expansion.destinations[0])}`, `${a} Adds ${where(expansion.destinations[0])}`], 14)
+          : v.pick([`${a} Spreads Its Wings`, `${a} on the March`, `${a} Goes on the Offensive`], 14),
       subhead: expansion.kind === 'founded'
         ? `A new carrier sets up at ${where(expansion.hub)}`
         : `${plural(expansion.count, 'new route')} from ${where(expansion.hub)}`,
       lead: expansion.kind === 'founded'
-        ? `A new name joins the competition: ${expansion.airline} (${expansion.code}) begins flying from ${where(expansion.hub)}${dests ? ` to ${dests}` : ''}.`
-        : `${expansion.airline} (${expansion.code}) is adding capacity: from ${where(expansion.hub)} it now also serves ${dests}. Competitors on those routes should expect a fight for passengers.`
+        ? `A new name joins the competition: ${a} (${expansion.code}) begins flying from ${where(expansion.hub)}${dests ? ` to ${dests}` : ''}.`
+        : `${a} (${expansion.code}) is adding capacity: from ${where(expansion.hub)} it now also serves ${dests}. Competitors on those routes should expect a fight for passengers.`,
     };
   }
 
@@ -399,23 +498,30 @@ function pickStory(input: EditionInput, nextMonth: string, closedMonth: string):
   if (boom) {
     return {
       kind: 'event',
-      headline: `${boom.title} Lifts the Industry`,
+      headline: v.pick([`${boom.title} Lifts the Industry`, `Good Times: ${boom.title}`, `${boom.title} Fills the Planes`], 15),
       subhead: `Demand ${pct(boom.demandMultiplier)}${eventScope(boom)}${boom.regions?.length ? '' : `, fuel ${pct(boom.fuelMultiplier)}`} for ${plural(boom.duration, 'month')}`,
-      lead: `${boom.description ? `${boom.description} ` : ''}Booking offices report their busiest mornings in years.`
+      lead: `${boom.description ? `${boom.description} ` : ''}${v.pick(['Booking offices report their busiest mornings in years.', 'Travel agents are taking on extra staff.', 'Airlines are pulling spare aircraft out of storage.'], 16)}`,
     };
   }
   const ended = (input.eventsEnded || [])[0];
   if (ended) {
     return {
       kind: 'event',
-      headline: `${ended.title} Is Over`,
+      headline: v.pick([`${ended.title} Is Over`, `Relief as ${ended.title} Ends`, `Back to Normal After ${ended.title}`], 17),
       subhead: 'Demand and fuel prices return to normal',
-      lead: `The industry breathes out: ${ended.title} has run its course, and from ${nextMonth} the markets are back to business as usual.`
+      lead: `The industry breathes out: ${ended.title} has run its course, and from ${nextMonth} the markets are back to business as usual.`,
     };
   }
 
   const filler = fillerFor(input.offset);
   return { kind: 'filler', headline: filler.headline, subhead: filler.subhead, lead: filler.body };
+}
+
+/** The biggest rival expansion or founding of the month. */
+function topExpansion(moves: RivalMove[] | undefined): RivalMove | undefined {
+  return (moves || [])
+    .filter(m => m.kind === 'expansion' || m.kind === 'founded')
+    .sort((a, b) => b.count - a.count || (a.airline < b.airline ? -1 : a.airline > b.airline ? 1 : 0))[0];
 }
 
 /** The airline's own column: the month's figures against the month before. */
@@ -525,13 +631,10 @@ export function buildEdition(input: EditionInput): Edition {
   const dated = input.offset + 1;
   const closedMonth = formatMonthLong(input.offset);
   const nextMonth = formatMonthLong(dated);
-  const story = pickStory(input, nextMonth, closedMonth);
+  const v: Variety = variety(input.offset, input.airlineName || '');
+  const story = pickStory(input, nextMonth, closedMonth, v);
 
-  const headlineRival = story.kind === 'rival'
-    ? (input.rivalMoves || [])
-      .filter(m => m.kind === 'expansion' || m.kind === 'founded')
-      .sort((a, b) => b.count - a.count || (a.airline < b.airline ? -1 : a.airline > b.airline ? 1 : 0))[0]
-    : undefined;
+  const headlineRival = story.kind === 'rival' ? topExpansion(input.rivalMoves) : undefined;
 
   const columns = [resultsColumn(input, closedMonth), marketsColumn(input, nextMonth), rivalsColumn(input, headlineRival)];
   const brief = briefColumn(input, story, nextMonth);
@@ -557,6 +660,12 @@ export function buildEdition(input: EditionInput): Edition {
     subhead: story.subhead,
     lead: story.lead,
     columns,
-    ticker
+    ticker,
+    newsOffset: input.offset,
+    letters: lettersFor(input, v),
+    quote: quoteFor(input, v),
+    ads: adsFor(dated, v),
+    weather: weatherFor(dated, v),
+    numbers: numbersFor(input)
   };
 }

@@ -8,6 +8,20 @@ Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03 statt 1,05 sicherer i
 
 Offen: nichts.
 
+Stand: 29.11.2026 · Wünsche im Chat (Oberfläche, kein Paket, E114–E117): (1) Codes als Links
+(`src/components/ui/EntityLink.tsx`): Flughafen, Flugnummer, Kennzeichen, KI-Airline; Flughafenseite zeigt „Your routes
+here“. (2) Ein Dialog „Change aircraft“ (`src/components/AircraftReassign.tsx`): Strecken per Häkchen, gemeinsame
+Verschiebung bei belegter Zeit, fehlende Slots per Knopf kaufen (`planSlotPurchase` in `src/lib/slotClearance.ts`).
+(3) „Sell unused slots“ in der Flughafenliste (`planUnusedSlotSale`). (4) Zeitung: echte Welt- und Luftfahrtnachricht
+je Monat 1960–11/2026 (`src/data/news/`, 803 Monate, aus Wissen mit Wikipedia-Monatsseiten als Beleg; 2025/26 per
+Websuche, Wikipedia selbst war aus der Sitzung nicht erreichbar), Varianten, Leserbriefe, Anzeigen, Wetter,
+Zahlen-Kasten, Design je Jahrzehnt. Tests: 1 282 grün, Lint ohne Fehler. Im Browser geprüft (Links, Slot-Verkauf,
+Tausch mit Zeitverschiebung, Zeitung 1960/1977/1986/1994/2001/2011/2022, Handy-Breite). Nicht im Browser geprüft:
+Slot-Kauf beim Klassenwechsel (nur Unit-Test).
+
+Offen aus diesem Stand: Die Luftfahrt-Meldungen sind weniger sicher als die Weltnachrichten; ein Mensch sollte
+Stichproben gegen die Wikipedia-Seiten prüfen (`newsSources` in `src/data/news/types.ts` baut die Links).
+
 Stand: 28.11.2026 · Wunsch im Chat (Oberfläche, kein Paket): Ausgeschriebene Rechenwege standardmäßig
 zugeklappt (E113). Neues Aufklapp-Element `src/components/ui/Details.tsx` (auf `<details>`). Eingesetzt im Planer
 Seite 3 (Zufriedenheit nach Teilen, Boden an beiden Enden, Erklärtext) und Seite 4 (Erklärung der Marken, weitere
