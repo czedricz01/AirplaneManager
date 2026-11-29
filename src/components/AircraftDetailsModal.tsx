@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { AirportLink, RoutePair } from './ui/EntityLink';
 import { formatCurrency, routeFlightNumber } from '../lib/format';
 import type { OwnedAircraft } from './MyFleetView';
 import { Plane, Wrench, ShieldAlert, ArrowLeftRight } from 'lucide-react';
@@ -36,6 +37,8 @@ interface Props {
   allRoutes?: any[];
   airportManagement?: AssignmentContext['airportManagement'];
   onReassignRoutes?: (patches: RoutePatch[], note: string) => void;
+  /** Modal layer; 'top' when opened above the airport console (a clickable registration). */
+  layer?: 'default' | 'critical' | 'top';
 }
 
 const NO_RESEARCH: readonly string[] = [];
@@ -50,7 +53,7 @@ const CLASS_ROWS: readonly (readonly [CabinClass, string])[] = [
 
 export function AircraftDetailsModal({
   plane, onClose, onRenovate, aircraftRoutes = [], onSelectRoute, onStartRoute, onSell, currentDateOffset, completedResearch = NO_RESEARCH,
-  airlineCode = '', fleet = [], allRoutes = [], airportManagement = {}, onReassignRoutes
+  airlineCode = '', fleet = [], allRoutes = [], airportManagement = {}, onReassignRoutes, layer
 }: Props) {
   const [isSwapping, setIsSwapping] = useState(false);
 
@@ -75,7 +78,7 @@ export function AircraftDetailsModal({
 
   if (isSwapping && onReassignRoutes) {
     return (
-      <Modal open onClose={onClose} size="xl" title={`Swap ${plane.registration}`} icon={<ArrowLeftRight size={20} />}>
+      <Modal open layer={layer} onClose={onClose} size="xl" title={`Swap ${plane.registration}`} icon={<ArrowLeftRight size={20} />}>
         <AircraftSwapPanel
           plane={plane}
           fleet={fleet}
@@ -96,7 +99,7 @@ export function AircraftDetailsModal({
   }
 
   return (
-    <Modal open onClose={onClose} size="xl" title={plane.registration} icon={<Plane size={20} />}>
+    <Modal open layer={layer} onClose={onClose} size="xl" title={plane.registration} icon={<Plane size={20} />}>
       <div className="flex flex-col gap-4">
 
             {/* Aircraft Blueprint Graphic. Shorter on phones, where at full
@@ -141,7 +144,7 @@ export function AircraftDetailsModal({
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 bg-ground/40 p-4 border border-line rounded-sm">
               <div className="flex flex-col">
                 <span className="text-2xs uppercase tracking-label text-muted mb-1">Hub</span>
-                <span className="font-mono">{plane.hubId || <span className="text-muted text-2xs">None</span>}</span>
+                <span className="font-mono">{plane.hubId ? <AirportLink id={plane.hubId} /> : <span className="text-muted text-2xs">None</span>}</span>
               </div>
               <div className="flex flex-col">
                 <span className="text-2xs uppercase tracking-label text-muted mb-1">Total Capacity</span>
@@ -314,7 +317,7 @@ export function AircraftDetailsModal({
                         {r.schedule?.[0]?.flightNumOut && (
                           <span className="mr-2">{routeFlightNumber(r, airlineCode)}</span>
                         )}
-                        <span className="text-accent">{r.origin}–{r.destination}</span>
+                        <RoutePair className="text-accent" origin={r.origin} destination={r.destination} />
                       </button>
                     ))}
                   </div>

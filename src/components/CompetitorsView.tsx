@@ -3,6 +3,7 @@ import type { TakeoverOffer } from '../lib/modelTrades';
 import { SALE_TO_LIQUIDATION_MONTHS } from '../model/constants';
 import { closesToLiquidation, rivalProfile, rivalProfileLines } from '../lib/modelRivalProfile';
 import { Button } from './ui/Button';
+import { AircraftLink, AirportLink } from './ui/EntityLink';
 import React, { useState, useMemo } from 'react';
 import { formatCurrency, formatNumber, formatSignedCurrency } from '../lib/format';
 import { useTapReveal } from './ui/useTapReveal';
@@ -120,6 +121,9 @@ interface Props {
   takeoverOffer?: (ai: AiAirline) => TakeoverOffer | null;
   /** Buys the rival with this id; the game checks the rank and the cash again. */
   onTakeover?: (aiId: string) => void;
+  /** An airline to open, from a clickable rival name or registration elsewhere; cleared with onFocusHandled. */
+  focusAirlineId?: string | null;
+  onFocusHandled?: () => void;
 }
 
 type SortField = 'rank' | 'name' | 'capital' | 'fleet' | 'routes';
@@ -143,12 +147,20 @@ function CompetitorsViewImpl({
   playerColor,
   currentDateOffset = 0,
   takeoverOffer,
-  onTakeover
+  onTakeover,
+  focusAirlineId,
+  onFocusHandled
 }: Props) {
   const [searchTerm, setSearchTerm] = useState("");
   const [sortField, setSortField] = useState<SortField>('capital');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
-  const [selectedAirlineId, setSelectedAirlineId] = useState<string | null>(null);
+  const [selectedAirlineId, setSelectedAirlineId] = useState<string | null>(focusAirlineId ?? null);
+  React.useEffect(() => {
+    if (!focusAirlineId) return;
+    setSelectedAirlineId(focusAirlineId);
+    onFocusHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusAirlineId]);
   // The profit bar last tapped on a touch screen, whose value is shown for a moment.
   const [tappedBar, onBarTap] = useTapReveal<number>();
 
@@ -441,8 +453,8 @@ function CompetitorsViewImpl({
                 </div>
                 <div>
                   <div className="text-2xl bar:text-lg short:text-lg font-mono font-semibold text-accent">
-                    {selectedAirline.hub}
-                    {!selectedAirline.isPlayer && selectedAirline.secondHub && <span className="text-base text-muted"> + {selectedAirline.secondHub}</span>}
+                    <AirportLink id={selectedAirline.hub} />
+                    {!selectedAirline.isPlayer && selectedAirline.secondHub && <span className="text-base text-muted"> + <AirportLink id={selectedAirline.secondHub} /></span>}
                   </div>
                   <div className="text-2xs text-muted mt-1 flex items-center gap-1.5">
                     <Shield size={10} className="text-muted" /> Operating Tier: {selectedAirline.isPlayer ? 'Player' : selectedAirline.aiDifficulty}
@@ -509,7 +521,7 @@ function CompetitorsViewImpl({
                       <Waypoints size={14} /> Global Route Intelligence Network
                     </h4>
                     <span className="text-2xs text-muted font-mono">
-                      Hub Origin: <strong className="text-ink">{selectedAirline.hub}</strong>
+                      Hub Origin: <strong className="text-ink"><AirportLink id={selectedAirline.hub} /></strong>
                     </span>
                   </div>
 
@@ -531,7 +543,7 @@ function CompetitorsViewImpl({
                               <div>
                                 <div className="flex justify-between items-start mb-2">
                                   <span className="font-sans font-semibold text-base text-ink flex items-center gap-2">
-                                    {route.origin} <span className="text-accent font-semibold">↔</span> {route.destination}
+                                    <AirportLink id={route.origin} /> <span className="text-accent font-semibold">↔</span> <AirportLink id={route.destination} />
                                   </span>
                                   <span className="px-2 py-0.5 bg-surface border border-line text-2xs rounded-sm font-label text-muted uppercase font-semibold">
                                     {route.aircraftClass || dash}
@@ -553,7 +565,7 @@ function CompetitorsViewImpl({
                                   {route.aircraftReg && (
                                     <div className="flex justify-between">
                                       <span>Assigned Airframe:</span>
-                                      <strong className="text-accent font-mono">{route.aircraftReg}</strong>
+                                      <strong className="text-accent font-mono"><AircraftLink registration={route.aircraftReg} /></strong>
                                     </div>
                                   )}
                                 </div>
@@ -907,7 +919,7 @@ function CompetitorsViewImpl({
                         {/* Hub Base */}
                         <div className="col-span-2 text-left md:text-center">
                           <div className="inline-block md:block text-xs text-muted bg-surface px-2 py-1 border border-line">
-                            {airline.hub}
+                            <AirportLink id={airline.hub} />
                           </div>
                         </div>
 

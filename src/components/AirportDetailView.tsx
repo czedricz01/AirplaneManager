@@ -1,6 +1,7 @@
 import { clickOnKey } from '../lib/a11y';
+import { AircraftLink, AirportLink, RouteLink } from './ui/EntityLink';
 import React, { useMemo } from 'react';
-import { formatCurrency, formatNumber, yearOf } from '../lib/format';
+import { formatCurrency, formatNumber, routeFlightNumber, yearOf } from '../lib/format';
 import { Airport, getAirportStats } from '../data/airports';
 import { X, Target, Lock, Crown, Anchor, Plus, Minus, Info, ArrowRightLeft } from 'lucide-react';
 import type { AirportInfrastructure, SimulatedRoute } from '../lib/gameTypes';
@@ -455,6 +456,7 @@ export function AirportDetailView({
 
           {/* Right Column: Strategic Expansion */}
           <div className="flex flex-col gap-3">
+            <RoutesHereCard airportId={airport.id} routes={routes || []} fleet={fleet} />
             <TransferHubCard stats={transferHub} quality={playerHubQuality(infrastructure, pricing.completedResearch)} />
             {infrastructure.level >= 2 ? (
               <div className="bg-surface border border-line p-4 flex flex-col gap-3">
@@ -590,6 +592,38 @@ function Metric({ label, value, highlight, color, info }: { label: string, value
  * is as a place to connect. The figures are the month close's own (`playerMonth`, each trip counted once); the
  * quality is the model's hub quality (3.13), not a separate score.
  */
+/** The player's routes touching this airport, each a way on: flight number, other airport, aircraft. */
+function RoutesHereCard({ airportId, routes, fleet }: { airportId: string; routes: SimulatedRoute[]; fleet: OwnedAircraft[] }) {
+  const here = routes
+    .filter(r => r.origin === airportId || r.destination === airportId)
+    .sort((a, b) => (a.origin === airportId ? a.destination : a.origin).localeCompare(b.origin === airportId ? b.destination : b.origin));
+  if (here.length === 0) return null;
+  const types = new Map(fleet.map(p => [p.registration, `${p.manufacturer} ${p.type}`]));
+  const shown = here.slice(0, 12);
+  return (
+    <div className="bg-surface border border-line p-4 flex flex-col gap-2">
+      <span className="text-sm font-semibold">Your routes here <span className="text-muted font-normal">({here.length})</span></span>
+      <div className="flex flex-col gap-1 text-2xs">
+        {shown.map(r => {
+          const other = r.origin === airportId ? r.destination : r.origin;
+          return (
+            <div key={r.id} className="grid grid-cols-[5rem_3.5rem_1fr_auto] gap-2 items-baseline text-muted">
+              <RouteLink routeId={r.id} className="font-mono text-ink">{routeFlightNumber(r)}</RouteLink>
+              <span className="font-mono">{r.origin === airportId ? '→' : '←'} <AirportLink id={other} className="text-ink" /></span>
+              <span className="truncate">
+                <AircraftLink registration={r.aircraft} className="font-mono text-ink" />
+                <span className="hidden sm:inline"> {types.get(r.aircraft) || ''}</span>
+              </span>
+              <span className="font-mono">{r.schedule?.length || 0}/wk</span>
+            </div>
+          );
+        })}
+        {here.length > shown.length && <span className="text-muted">and {here.length - shown.length} more</span>}
+      </div>
+    </div>
+  );
+}
+
 function TransferHubCard({ stats, quality }: { stats?: HubTransferView; quality: number }) {
   const pax = stats?.pax ?? 0;
   return (
@@ -620,7 +654,7 @@ function TransferHubCard({ stats, quality }: { stats?: HubTransferView; quality:
           <span className="text-2xs text-muted uppercase tracking-label">Top connections</span>
           {stats.flows.slice(0, 5).map(f => (
             <div key={`${f.o}>${f.d}`} className="flex justify-between text-muted">
-              <span>{f.o} ↔ {f.hub} ↔ {f.d}</span>
+              <span><AirportLink id={f.o} /> ↔ <AirportLink id={f.hub} /> ↔ <AirportLink id={f.d} /></span>
               <span className="text-ink">{formatNumber(Math.round(f.pax))}/wk</span>
             </div>
           ))}

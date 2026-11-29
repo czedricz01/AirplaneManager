@@ -34,6 +34,7 @@ import { AccountScopeContext } from "./lib/accountScope";
 import { syncAllPendingConfigs } from "./lib/configStore";
 import { applyManagementUnlock, SLOT_CAPEX_LABEL } from "./lib/financeUtils";
 import type { SlotSalePlan } from "./lib/slotClearance";
+import { EntityLinkProvider, type EntityLinkHandlers } from "./components/ui/EntityLink";
 import { regionsServed } from "./lib/chronicle";
 import { type Edition } from "./lib/newspaper";
 import {
@@ -175,6 +176,7 @@ const RouteScheduleEditView = React.lazy(() => import("./components/RouteSchedul
 const ConfigurePurchaseView = React.lazy(() => import("./components/ConfigurePurchaseView").then(m => ({ default: m.ConfigurePurchaseView })));
 const MyCompanyView = React.lazy(() => import("./components/MyCompanyView").then(m => ({ default: m.MyCompanyView })));
 const CompetitorsView = React.lazy(() => import("./components/CompetitorsView").then(m => ({ default: m.CompetitorsView })));
+const AircraftDetailsModal = React.lazy(() => import("./components/AircraftDetailsModal").then(m => ({ default: m.AircraftDetailsModal })));
 
 import { Aircraft, aircraftList } from "./data/aircraft";
 import { activeEvents, type HistoricalEvent } from "./lib/eventSystem";
@@ -2109,6 +2111,46 @@ export default function App() {
     setActiveWindow('map');
   };
 
+  /**
+   * Clickable codes (components/ui/EntityLink): an airport code opens the airport, a flight number its route, a
+   * registration the aircraft, a rival its page. Each jump closes what lies above its target, so the page opened is
+   * the one seen. Stable: the lists are read through refs.
+   */
+  const [linkedAircraftReg, setLinkedAircraftReg] = useState<string | null>(null);
+  const [focusRivalId, setFocusRivalId] = useState<string | null>(null);
+  const linkRoutesRef = useRef(routes);
+  linkRoutesRef.current = routes;
+  const linkFleetRef = useRef(fleet);
+  linkFleetRef.current = fleet;
+  const entityLinks = useMemo<EntityLinkHandlers>(() => ({
+    openAirport: (id) => {
+      const airport = airportsMapAdjusted.get(id);
+      if (!airport) return;
+      setLinkedAircraftReg(null);
+      setSelectedAirport(airport);
+    },
+    openRoute: (routeId) => {
+      const route = linkRoutesRef.current.find(r => r.id === routeId);
+      if (!route) return;
+      setLinkedAircraftReg(null);
+      setSelectedAirport(null);
+      // A fresh object, so the routes view selects it even when it showed this route before.
+      setExternalSelectedRoute({ ...route });
+      setActiveWindow('routes');
+    },
+    openAircraft: (registration) => {
+      if (linkFleetRef.current.some(p => p.registration === registration)) setLinkedAircraftReg(registration);
+    },
+    openRival: (airlineId) => {
+      setLinkedAircraftReg(null);
+      setSelectedAirport(null);
+      setFocusRivalId(airlineId);
+      setActiveWindow('competitors');
+    },
+    ownsAircraft: (registration) => linkFleetRef.current.some(p => p.registration === registration),
+  }), []);
+  const linkedAircraft = linkedAircraftReg ? fleet.find(p => p.registration === linkedAircraftReg) ?? null : null;
+
   /** The way out of a tab whose screen failed to render. */
   const backToMap = () => {
     setSelectedPurchasingAircraft(null);
@@ -2240,6 +2282,7 @@ export default function App() {
 
   return (
     <AccountScopeContext.Provider value={userId}>
+    <EntityLinkProvider value={entityLinks}>
     <div className="absolute inset-0 overflow-hidden bg-ground">
       <div 
         className="bg-ground text-ink font-sans selection:bg-accent selection:text-on-accent overflow-hidden flex flex-col absolute top-0 left-0"
@@ -2652,6 +2695,8 @@ export default function App() {
                           currentDateOffset={currentDateOffset}
                           takeoverOffer={takeoverOfferFor}
                           onTakeover={onTakeover}
+                          focusAirlineId={focusRivalId}
+                          onFocusHandled={() => setFocusRivalId(null)}
                         />
                       </React.Suspense>
                     </ViewFrame>
@@ -3068,6 +3113,44 @@ export default function App() {
             onClose={() => setShowLoadMenu(false)}
           />
         )}
+        {/* An aircraft opened from a clickable registration, anywhere in the game. Above the airport console. */}
+        {linkedAircraft && (
+          <React.Suspense fallback={null}>
+            <AircraftDetailsModal
+              layer="top"
+              plane={linkedAircraft}
+              currentDateOffset={currentDateOffset}
+              completedResearch={career.research.done}
+              airlineCode={airlineCode}
+              onClose={() => setLinkedAircraftReg(null)}
+              onRenovate={() => {
+                setLinkedAircraftReg(null);
+                setSelectedAirport(null);
+                handleRenovateAircraft(linkedAircraft);
+              }}
+              aircraftRoutes={routes.filter(r => r.aircraft === linkedAircraft.registration)}
+              onSelectRoute={(route) => {
+                setLinkedAircraftReg(null);
+                setSelectedAirport(null);
+                handleShowRoute(route);
+              }}
+              onStartRoute={(reg) => {
+                setLinkedAircraftReg(null);
+                setSelectedAirport(null);
+                handleStartRouteWithAircraft(reg);
+              }}
+              onSell={(plane) => {
+                setLinkedAircraftReg(null);
+                handleSellAircraft(plane);
+              }}
+              fleet={fleet}
+              allRoutes={routes}
+              airportManagement={airportManagement}
+              onReassignRoutes={handleReassignRoutes}
+            />
+          </React.Suspense>
+        )}
+
         {selectedMessage && (
           <div
             className="fixed inset-0 bg-ground/85 z-[9999] flex items-center justify-center p-4 animate-appear"
@@ -3125,6 +3208,7 @@ export default function App() {
         </React.Suspense>
       )}
     </div>
+    </EntityLinkProvider>
     </AccountScopeContext.Provider>
   );
 }
