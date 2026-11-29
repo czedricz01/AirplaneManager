@@ -130,7 +130,6 @@ import { budgetLabel, formatCurrency, formatNumber, formatTrend, setDecimalSymbo
 import { RANK_UNLOCKS, START_CAPITAL_TIERS_1960, START_HUB_SETUP, START_REPUTATION, STRIKE_PAY_RAISE, WEEKS_PER_MONTH, type Difficulty } from "./model/constants";
 import { badLuckCapOpen } from "./model/monthEvents";
 import { seasonFactor as modelSeasonFactor } from "./model/demand";
-import { refitCabinCondition } from "./model/fleetMarket";
 import {
   milestoneSlotFactor,
   researchPrice,
@@ -182,7 +181,7 @@ const AircraftDetailsModal = React.lazy(() => import("./components/AircraftDetai
 import { Aircraft, aircraftList } from "./data/aircraft";
 import { activeEvents, type HistoricalEvent } from "./lib/eventSystem";
 import { crisisBase, eventBand, hedgedCrises, pricedEvent } from "./lib/modelEvents";
-import { createOwnedAircraft, startingFleet } from "./lib/fleet";
+import { createOwnedAircraft, refitAircraft, startingFleet } from "./lib/fleet";
 import { scenarioById, type Scenario } from "./data/scenarios";
 import { monthsLeft, scenarioBriefing, scenarioGoals, type ScenarioContext } from "./lib/scenarioEval";
 import { ScenarioProgressPanel } from "./components/ScenarioProgressPanel";
@@ -382,6 +381,8 @@ export default function App() {
   const [capital, setCapital] = useState(0);
   const [fleet, setFleet] = useState<OwnedAircraft[]>([]);
   const [selectedPurchasingAircraft, setSelectedPurchasingAircraft] = useState<Aircraft | OwnedAircraft | null>(null);
+  /** The aircraft a refit covers when several were selected in the fleet's type list; null = only the one being configured. */
+  const [refitRegistrations, setRefitRegistrations] = useState<string[] | null>(null);
   const [externalSelectedRoute, setExternalSelectedRoute] = useState<SimulatedRoute | null>(null);
   const [aiAirlinesCount, setAiAirlinesCount] = useState(6);
   const [aiDifficulty, setAiDifficulty] = useState("Normal");
@@ -1631,7 +1632,16 @@ export default function App() {
   }, []);
 
   const handleRenovateAircraft = React.useCallback((plane: OwnedAircraft) => {
+    setRefitRegistrations(null);
     setSelectedPurchasingAircraft(plane);
+    setActiveWindow('buy-aircraft');
+  }, []);
+
+  /** Several aircraft of one type refitted with the same cabin; the first one's cabin is the starting point. */
+  const handleRenovateMany = React.useCallback((planes: OwnedAircraft[]) => {
+    if (planes.length === 0) return;
+    setRefitRegistrations(planes.map(p => p.registration));
+    setSelectedPurchasingAircraft(planes[0]);
     setActiveWindow('buy-aircraft');
   }, []);
 
@@ -2056,7 +2066,8 @@ export default function App() {
     quantity: number, 
     config: ConfigOutput,
     baseInteriorPop: number,
-    totalCost: number
+    totalCost: number,
+    registrations?: string[]
   ) => {
     const isRenovating = 'registration' in aircraft;
     if (!isRenovating) {
@@ -2076,22 +2087,12 @@ export default function App() {
     spend(totalCost, isRenovating ? 'Cabin Refits' : 'Aircraft Purchases');
 
     if (isRenovating) {
-      const registration = (aircraft as OwnedAircraft).registration;
-      /** Each refit restores less than the one before: 90%, 80%, ... never under 30% (model, 8.13). */
-      const refitted = (p: OwnedAircraft): OwnedAircraft => {
-        const refits = p.refitsDone || 0;
-        return {
-          ...p,
-          config,
-          baseInteriorPop,
-          refitsDone: refits + 1,
-          cabinInstalledAt: currentDateOffset,
-          conditionInterior: Math.min(100, refitCabinCondition(p.conditionInterior, refits))
-        };
-      };
-      const old = fleet.find(p => p.registration === registration);
-      if (old) noteTrade([old], [refitted(old)], currentDateOffset);
-      setFleet(prev => prev.map(p => (p.registration === registration ? refitted(p) : p)));
+      // One aircraft, or all selected in the fleet's type list (same cabin for each).
+      const regs = registrations?.length ? registrations : [(aircraft as OwnedAircraft).registration];
+      const result = refitAircraft(fleet, regs, config, baseInteriorPop, currentDateOffset);
+      if (result.before.length) noteTrade(result.before, result.after, currentDateOffset);
+      setFleet(prev => refitAircraft(prev, regs, config, baseInteriorPop, currentDateOffset).fleet);
+      setRefitRegistrations(null);
     } else {
       const newPlanes = createOwnedAircraft(aircraft, quantity, {
         config,
@@ -2576,8 +2577,11 @@ export default function App() {
                             capital={capital}
                             currentDateOffset={currentDateOffset}
                             initialPlane={'registration' in selectedPurchasingAircraft ? selectedPurchasingAircraft : null}
+                            refitPlanes={'registration' in selectedPurchasingAircraft && refitRegistrations?.includes(selectedPurchasingAircraft.registration)
+                              ? fleet.filter(p => refitRegistrations.includes(p.registration))
+                              : undefined}
                             fleet={fleet}
-                            onCancel={() => setSelectedPurchasingAircraft(null)}
+                            onCancel={() => { setSelectedPurchasingAircraft(null); setRefitRegistrations(null); }}
                             onConfirmPurchase={handlePurchase}
                           />
                         )}
@@ -2591,6 +2595,7 @@ export default function App() {
                            routes={routes}
                            currentDateOffset={currentDateOffset}
                            onRenovate={handleRenovateAircraft}
+                           onRenovateMany={handleRenovateMany}
                            onSelectRoute={handleShowRoute}
                            onStartRoute={handleStartRouteWithAircraft}
                            onSell={handleSellAircraft}
