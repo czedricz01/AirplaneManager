@@ -1,6 +1,6 @@
 # Status
 
-**Kern des Neubaus fertig. Offen: Fragen O109–O113** (`ENTSCHEIDUNGEN.md`, Abschnitt „Offen“). Zusatzpakete
+**Kern des Neubaus fertig. O109–O113 = A entschieden (E132–E136); Z7 (O109) erledigt.** Zusatzpakete
 (nicht Kern des Neubaus), Auswahl im Chat vom 30.11.2026 (E128):
 
 | Nr. | Paket | Status |
@@ -12,8 +12,20 @@
 | (3) | Deutsche Ortsnamen (Fund 55) | verworfen (E128) |
 | (7) | Test-Strategien weiter verbessern (Fund 95, 96) | verworfen (E128) |
 
-Nächstes Paket: hängt an den Antworten auf O109–O113. Empfehlung: zuerst O109 (Speichern scheitert mit vielen KI
-ab etwa 1988).
+| (Z7) | Spielstand packen (O109 = A, E132): gzip und IndexedDB für die Kopie im Browser | erledigt (`balance/Z7-spielstand-packen.md`) |
+| (Z8) | Kopie „(other device)“ beim gleichzeitigen Speichern (O110 = A, E133) | **als Nächstes** |
+| (Z9) | Kuwait-Koordinaten (O111 = A, E134) | offen |
+| (Z10) | Paket „Bedienung“ (O112 = A, E135) | offen |
+| (Z11) | Supabase-SQL (O113 = A, E136): Claude liefert `supabase/schema.sql`, ein Mensch führt es aus | offen |
+
+Nächstes Paket: Z8 (O110, Kopie „(other device)“). Danach Z9, Z10, Z11.
+
+Stand: 30.11.2026 · O109–O113 = A im Chat entschieden (E132–E136) und **Paket Z7 erledigt** (O109, E132,
+`balance/Z7-spielstand-packen.md`): Die Kopie im Browser wird gzip-gepackt in IndexedDB abgelegt (`src/lib/localPayloads.ts`),
+alte Spielstände in `localStorage` laden weiter; ein Spielstand über 5 MB passt jetzt, auch nach 1988. Im echten Browser
+geprüft (13 Mio. Zeichen). Tests: 1 339 grün (6 neu), Lint ohne Fehler. Nicht geprüft: ganzes Spiel mit 24 Hard-KI nach 1988.
+
+Offen aus diesem Stand: Z8–Z11 (E133–E136).
 
 Stand: 30.11.2026 · **Pakete Z5, Z4, Z26 erledigt** (Funde 98–111, E129–E131). Z5: Basel nur noch BSL, Verona nur
 VRN, alte Spielstände werden beim Laden umgeschrieben (`src/lib/retiredAirports.ts`). Z4: Cloud-Speichern im Kern
@@ -988,3 +1000,4 @@ erfassen. Kein Code ändern. Ergebnis nach `bestand/VORLAGE.md`.
 | 30.11.2026 | O107, O108, R1 | O107 = A (E125: Hard-Band 25–50 %), O108 = A (E126); Paket R1: KI-Planung etwa 6-mal schneller bei gleichem Ergebnis (1972 1,7 statt 10,9 s je Monat, bis 1989 ≤ 2,3 s; `balance/R1-rechenzeit.md`, Fund 94) |
 | 30.11.2026 | Auswahl | Zusatzpakete im Chat ausgewählt (E128): (2), (4), (5), (6) machen, (3) deutsche Ortsnamen und (7) Test-Strategien verworfen; nächstes Paket (5) |
 | 30.11.2026 | Z5, Z4, Z26 | Doppelte Flughäfen gestrichen (E129), Cloud-Spielstände geprüft und zwei Fehler behoben (E130), Browser-Test und Rechenzeit mit 24 Hard-KI (E131); Funde 98–111; neue Fragen O109–O113 |
+| 30.11.2026 | O109–O113, Z7 | O109–O113 = A (E132–E136); Z7: Spielstand gepackt in IndexedDB (`balance/Z7-spielstand-packen.md`) |
