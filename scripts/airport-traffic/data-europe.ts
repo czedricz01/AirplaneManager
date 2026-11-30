@@ -54,9 +54,10 @@ export const EUROPE: Record<string, TrafficEntry> = {
   BRU: [34.6, 33.6, 'WE', 'G', 0.1, { a: { 1960: 1.2, 1970: 3.5, 1980: 7.5, 1990: 9.0, 2000: 21.6, 2010: 22.2 }, n: 'mit Brüssel-Charleroi (CRL)' }],
   ZRH: [31.5, 31.2, 'WE', 'X', 0.3, { a: { 1960: 1.5, 1970: 4.7, 1980: 7.9, 1990: 12.2, 2000: 22.7, 2010: 22.9 } }],
   GVA: [17.9, 17.8, 'WE', 'X', 0.02, { a: { 1970: 2.6, 1980: 4.5, 1990: 6.0, 2000: 7.6, 2010: 11.9 } }],
-  EAP: [4.55, 4.45, 'WE', 'M', 0.01, { n: 'EuroAirport Basel-Mulhouse, 50 % (dieselbe Anlage steht auch als BSL und MLH im Spiel)' }],
-  BSL: [2.73, 2.67, 'WE', 'B', 0.01, { n: 'EuroAirport Basel-Mulhouse, 30 % (doppelt mit EAP/MLH)' }],
-  MLH: [1.82, 1.78, 'WE', 'M', 0.01, { n: 'EuroAirport Basel-Mulhouse, 20 % (doppelt mit EAP/BSL)' }],
+  BSL: [9.1, 8.9, 'WE', 0.267, 0.01, {
+    n: 'EuroAirport Basel-Mulhouse-Freiburg, ganze Anlage (auch MLH, Sammelcode EAP; Z5). Geschäftsanteil 0,267 = ' +
+      'Mittel der früheren Einträge EAP 50 % M, BSL 30 % B, MLH 20 % M',
+  }],
   BRN: [0.15, 0.1, 'WE', 'G', 0.01],
   LUG: [0.1, 0.03, 'WE', 'B', 0.01],
   SIR: [0.03, 0.03, 'WE', 'R', 0.01],
@@ -155,8 +156,7 @@ export const EUROPE: Record<string, TrafficEntry> = {
   BRI: [5.5, 6.4, 'SE', 'L', 0.01],
   TRN: [4.0, 4.6, 'SE', 'B', 0.01],
   GOA: [1.5, 1.0, 'SE', 'M', 0.01],
-  VRN: [3.6, 3.6, 'SE', 'L', 0.01],
-  VVR: [0.4, 0.4, 'SE', 'L', 0.01, { n: 'kein echter Code; doppelt mit Verona (VRN), deshalb klein gehalten' }],
+  VRN: [4.0, 4.0, 'SE', 'L', 0.01, { n: 'mit dem früheren Doppel-Eintrag VVR (0,4; kein echter Code, Z5)' }],
   TRS: [0.8, 1.0, 'SE', 'M', 0.01],
   SUF: [3.0, 3.2, 'SE', 'L', 0.01],
   OLB: [3.0, 3.3, 'SE', 'R', 0.01],
