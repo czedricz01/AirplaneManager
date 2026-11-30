@@ -16,7 +16,7 @@
 import { atCost, clamp, yearOf } from './basics';
 import { subsidy1960, subsidyIncome } from './costTotals';
 import { aircraftTripMinutes, weeklyTripCapacity } from './schedule';
-import { departuresOnPair, facilityPrice, managementTierPrice, slotClassAvailable, slotLimit, slotPrice, slotResalePrice } from './airportCosts';
+import { facilityPrice, managementTierPrice, slotClassAvailable, slotLimit, slotPrice, slotResalePrice } from './airportCosts';
 import { fuelTable } from './costs';
 import { creditLimit, overhaulQuote, refitCabinCondition, refitPrice, saleCandidate, saleProceeds } from './fleetMarket';
 import { blockMinutes, citySize, distanceKm, eventDemandFactor, type DemandEvent } from './demand';
@@ -1300,6 +1300,25 @@ export function rivalAgentOf(company: CompanyState): RivalAgent | undefined {
 const sumOf = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
 /**
+ * Freie Slots je Flughafen am Monatsanfang (`slotLimit` minus Slots aller Gesellschaften), je Liste der Gesellschaften
+ * im Spielstand der Entscheidungen. Alle KI eines Monats sehen dieselbe Liste (Rechenzeit, O108).
+ */
+const freeAtStartCache = new WeakMap<readonly CompanyState[], Map<string, number>>();
+/** Alle Flughafen-Ids sortiert, einmal je Flughafen-Tabelle (Rechenzeit, O108). */
+const sortedAirportIdsCache = new WeakMap<object, string[]>();
+function sortedAirportIds(airports: ModelState['airports']): string[] {
+  let ids = sortedAirportIdsCache.get(airports);
+  if (!ids) {
+    ids = Object.keys(airports).sort();
+    sortedAirportIdsCache.set(airports, ids);
+  }
+  return ids;
+}
+
+/** Gesellschaften mit Verwaltungsstufe 3 je Flughafen (E63), wie `freeAtStartCache` einmal je Monat für alle KI. */
+const tier3OwnersCache = new WeakMap<readonly CompanyState[], Map<string, string[]>>();
+
+/**
  * Entscheidungen einer KI nach der Buchung (7.8), in der Reihenfolge `RIVAL_DECISION_STEPS`. Sie wirken ab X+1:
  * Preise als `nextFareRatios` (4.5), Flugpläne, Verkäufe, Überholungen, Dividende und Notlage ändern keine Zahl des
  * Monats X (der Abschluss bucht sie als `decisionsCash` / `decisionsValueChange`). Zahlen aus derselben Rechnung wie der
@@ -1360,12 +1379,21 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
   const newId = (kind: string) => `${company.id}-${kind}${next}-${++serial}`;
 
   // 1 prices (7.6): Preiskampf je Paar, Lage je Klasse, Preisniveau ab X+1.
+  // Strecken der anderen je Paar, einmal statt je eigener Strecke gesucht (gleiche Reihenfolge; Rechenzeit, O108).
+  const othersByPair = new Map<string, RouteState[]>();
+  for (const o of others) {
+    for (const x of o.routes) {
+      const list = othersByPair.get(pairOf(x));
+      if (list) list.push(x);
+      else othersByPair.set(pairOf(x), [x]);
+    }
+  }
   routes = routes.map((r) => {
     const f = figures.get(r.id);
     if (!f) return r;
     const m = memory[r.id];
     const fares = marketFares(kmOf(r), X);
-    const competitors = others.flatMap((o) => o.routes.filter((x) => pairOf(x) === pairOf(r)));
+    const competitors = othersByPair.get(pairOf(r)) ?? [];
     const ownEconomy = (r.fareRatios?.economy ?? 1) * fares.economy;
     const war = priceWarStep(m.priceWar ?? {}, {
       personality: agent.personality,
@@ -1483,24 +1511,90 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     for (const c of CABIN_CLASSES) if ((plane.seats[c] ?? 0) > 0) service[c] = rivalService(personality, c, minutes);
     return service;
   };
-  const usedBy = (id: string, cls: AircraftClass) =>
-    sumOf(routes.filter((r) => (r.from === id || r.to === id) && planeOf(r.aircraftId)?.aircraftClass === cls).map((r) => r.departuresPerWeek / 2));
+  /**
+   * Zwischenspeicher, solange sich Strecken, Flugzeuge, Bestand und Slot-Käufe nicht ändern (während einer Planung,
+   * `planOpening`): belegte Slots je Flughafen und Klasse und `room`. Nur Rechenzeit (O108); dieselben Zahlen in
+   * derselben Reihenfolge addiert wie ohne Speicher.
+   */
+  let frozen: { used?: Map<string, number>; room: Map<string, number> } | null = null;
+  const usedByAll = () => {
+    const used = new Map<string, number>();
+    for (const r of routes) {
+      const cls = planeOf(r.aircraftId)?.aircraftClass;
+      if (cls === undefined) continue;
+      for (const end of [r.from, r.to]) used.set(`${end}|${cls}`, (used.get(`${end}|${cls}`) ?? 0) + r.departuresPerWeek / 2);
+    }
+    return used;
+  };
+  const usedBy = (id: string, cls: AircraftClass) => {
+    if (frozen) {
+      frozen.used ??= usedByAll();
+      return frozen.used.get(`${id}|${cls}`) ?? 0;
+    }
+    return sumOf(routes.filter((r) => (r.from === id || r.to === id) && planeOf(r.aircraftId)?.aircraftClass === cls).map((r) => r.departuresPerWeek / 2));
+  };
   const ownedTotal = (id: string) => sumOf(AIRCRAFT_CLASSES.map((cls) => holdings[id]?.slots[cls] ?? 0));
   const freeOwn = (id: string, cls: AircraftClass) => Math.max(0, (holdings[id]?.slots[cls] ?? 0) - usedBy(id, cls));
   const deciders = ctx.state.companies.filter((c) => {
     const a = rivalAgentOf(c);
     return a !== undefined && a.distress.status !== 'liquidated';
   }).length;
-  const freeAtStart = (id: string) =>
-    slotLimit(airports[id].size) - sumOf(ctx.state.companies.map((c) => sumOf(AIRCRAFT_CLASSES.map((cls) => c.airports[id]?.slots[cls] ?? 0))));
+  // Freie Slots am Monatsanfang und Spieler-Stufe 3 hängen nur vom Spielstand am Anfang ab: einmal je Flughafen rechnen
+  // (freie Slots für alle KI des Monats gemeinsam, sie sehen denselben Spielstand).
+  let freeAtStartMemo = freeAtStartCache.get(ctx.state.companies);
+  if (!freeAtStartMemo) {
+    freeAtStartMemo = new Map<string, number>();
+    freeAtStartCache.set(ctx.state.companies, freeAtStartMemo);
+  }
+  const freeAtStart = (id: string) => {
+    let free = freeAtStartMemo.get(id);
+    if (free === undefined) {
+      free = slotLimit(airports[id].size) - sumOf(ctx.state.companies.map((c) => sumOf(AIRCRAFT_CLASSES.map((cls) => c.airports[id]?.slots[cls] ?? 0))));
+      freeAtStartMemo.set(id, free);
+    }
+    return free;
+  };
   const bought: Record<string, number> = {};
   // Slots der Klasse: eigene freie und kaufbare (7.10); Widebody erst ab Flughafengröße 3 (E78).
-  const room = (id: string, cls: AircraftClass) =>
+  const roomNow = (id: string, cls: AircraftClass) =>
     slotClassAvailable(cls, airports[id].size)
       ? freeOwn(id, cls) + rivalBuyableSlots(airports[id].size, hubs.includes(id), ownedTotal(id), freeAtStart(id), deciders, bought[id] ?? 0)
       : 0;
-  const playerTier3At = (id: string) => others.some((o) => (o.airports[id]?.managementTier ?? 0) >= MAX_MANAGEMENT_TIER);
+  const room = (id: string, cls: AircraftClass) => {
+    if (!frozen) return roomNow(id, cls);
+    let n = frozen.room.get(`${id}|${cls}`);
+    if (n === undefined) {
+      n = roomNow(id, cls);
+      frozen.room.set(`${id}|${cls}`, n);
+    }
+    return n;
+  };
+  const tier3Memo = new Map<string, boolean>();
+  let tier3OwnersMemo = tier3OwnersCache.get(ctx.state.companies);
+  if (!tier3OwnersMemo) {
+    tier3OwnersMemo = new Map<string, string[]>();
+    tier3OwnersCache.set(ctx.state.companies, tier3OwnersMemo);
+  }
+  const playerTier3At = (id: string) => {
+    let tier3 = tier3Memo.get(id);
+    if (tier3 === undefined) {
+      let owners = tier3OwnersMemo.get(id);
+      if (!owners) {
+        owners = ctx.state.companies.filter((o) => (o.airports[id]?.managementTier ?? 0) >= MAX_MANAGEMENT_TIER).map((o) => o.id);
+        tier3OwnersMemo.set(id, owners);
+      }
+      tier3 = owners.some((ownerId) => ownerId !== company.id);
+      tier3Memo.set(id, tier3);
+    }
+    return tier3;
+  };
   const otherRoutes = others.flatMap((o) => o.routes.map((r) => ({ origin: r.from, destination: r.to, weeklyFrequency: r.departuresPerWeek / 2 })));
+  // Abflüge anderer Gesellschaften je Paar wie `departuresOnPair` (gleiche Reihenfolge der Summe), einmal je Monat.
+  const otherDeparturesByPair = new Map<string, number>();
+  for (const r of otherRoutes) {
+    const key = r.origin < r.destination ? `${r.origin}|${r.destination}` : `${r.destination}|${r.origin}`;
+    otherDeparturesByPair.set(key, (otherDeparturesByPair.get(key) ?? 0) + r.weeklyFrequency);
+  }
   // Eingeführte Paare anderer Gesellschaften (Spieler und KI gleich, mindestens `RIVAL_CONTEST_MIN_ROUTE_MONTHS` alt)
   // mit ihren Abflügen je Woche, für die Konkurrenz-Prüfung (E120, E123). Schlüssel „von|nach“ in fester Reihenfolge.
   const busyPairs = new Map<string, number>();
@@ -1536,6 +1630,8 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     const km = distanceKm(airports[hub].coords, airports[target].coords);
     const route: RouteState = { id, aircraftId: plane.id, from: hub, to: target, departuresPerWeek: 2 * f, ageMonths: age, service: serviceFor(plane, km), fareRatios };
     const planes = base.aircraft.some((p) => p.id === plane.id) ? base.aircraft : [...base.aircraft, plane];
+    const planeById = new Map<string, AircraftState>();
+    for (const p of planes) if (!planeById.has(p.id)) planeById.set(p.id, p);
     const nextRoutes = [...base.routes.filter((r) => r.id !== id), route];
     const nextHoldings: Record<string, HoldingState> = { ...base.airports };
     const missing: Record<string, number> = {};
@@ -1545,14 +1641,14 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       const cls = plane.aircraftClass;
       const used = sumOf(
         nextRoutes
-          .filter((r) => (r.from === end || r.to === end) && planes.find((p) => p.id === r.aircraftId)?.aircraftClass === cls)
+          .filter((r) => (r.from === end || r.to === end) && planeById.get(r.aircraftId)?.aircraftClass === cls)
           .map((r) => r.departuresPerWeek / 2),
       );
       missing[end] = Math.max(0, used - (h.slots[cls] ?? 0));
       const seatsOut = sumOf(
         nextRoutes
           .filter((r) => r.from === end || r.to === end)
-          .map((r) => seatsOf(planes.find((p) => p.id === r.aircraftId) as AircraftState) * (r.departuresPerWeek / 2)),
+          .map((r) => seatsOf(planeById.get(r.aircraftId) as AircraftState) * (r.departuresPerWeek / 2)),
       );
       const desks = Math.max(h.desks.normal + h.desks.self, rivalDesksNeeded(seatsOut, deskType));
       nextHoldings[end] = {
@@ -1576,6 +1672,18 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     }
     return fares;
   };
+  /** Ziele ab einem Drehkreuz (alle anderen Flughäfen, sortiert) mit Entfernung und Paar-Schlüssel, einmal je Monat. */
+  const targetsByHub = new Map<string, { ids: string[]; km: number[]; pairs: string[] }>();
+  const targetsFrom = (hub: string) => {
+    let targets = targetsByHub.get(hub);
+    if (!targets) {
+      const h = airports[hub];
+      const ids = sortedAirportIds(airports).filter((id) => id !== hub);
+      targets = { ids, km: ids.map((id) => distanceKm(h.coords, airports[id].coords)), pairs: ids.map((id) => pairKeyOf(hub, id)) };
+      targetsByHub.set(hub, targets);
+    }
+    return targets;
+  };
   const planId = `${company.id}-plan`;
   const plannedFares = (base: CompanyState, plane: AircraftState, hub: string, target: string, f: number) => {
     const probe = withRoute(base, plane, hub, target, f, {}, planId, RAMP_MONTHS);
@@ -1590,32 +1698,40 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
    * neuen Strecke (Anlauf 1: Alter `RAMP_MONTHS`, Preise nach 7.6), Schätzfehler; der beste Plan.
    */
   const planOpening = (plane: AircraftState, base: CompanyState, key: string) => {
+    // Während der Planung ändert sich nichts an Strecken, Flugzeugen, Bestand und Slot-Käufen (Zwischenspeicher).
+    frozen = { room: new Map() };
+    try {
+      return planOpeningNow(plane, base, key);
+    } finally {
+      frozen = null;
+    }
+  };
+  const planOpeningNow = (plane: AircraftState, base: CompanyState, key: string) => {
     const type = typeOf(plane.typeId);
     if (!type) return null;
     const cls = plane.aircraftClass;
     const items: { hub: string; target: string; km: number }[] = [];
+    const servedPairs = new Set(routes.map((r) => pairKeyOf(r.from, r.to)));
     for (const hub of [...hubs].sort()) {
       const h = airports[hub];
       if (!h) continue;
       searched.add(hub);
-      const ids = Object.keys(airports)
-        .filter((id) => id !== hub)
-        .sort();
+      const { ids, km, pairs } = targetsFrom(hub);
       const hubRoom = room(hub, cls);
-      const candidates: TargetCandidate[] = ids.map((id) => {
+      const candidates: TargetCandidate[] = ids.map((id, i) => {
         const a = airports[id];
         const size = sizeOf(id);
         return {
           id,
-          km: distanceKm(h.coords, a.coords),
+          km: km[i],
           business: size.business,
           tourism: size.tourism,
-          otherDepartures: departuresOnPair(otherRoutes, hub, id),
+          otherDepartures: otherDeparturesByPair.get(pairs[i]) ?? 0,
           otherRivalHub: otherRivalHubs.has(id),
           runwayOk: runwayFits(type.icaoCode, a.maxIcaoCode) && runwayFits(type.icaoCode, h.maxIcaoCode),
           slotsFree: hubRoom >= 1 && room(id, cls) >= 1,
           playerTier3: playerTier3At(hub) || playerTier3At(id),
-          served: routes.some((r) => pairKeyOf(r.from, r.to) === pairKeyOf(hub, id)),
+          served: servedPairs.has(pairs[i]),
         };
       });
       const hubSize = sizeOf(hub);
@@ -1631,21 +1747,24 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     // meisten Abflüge zuerst, höchstens `RIVAL_CONTEST_PAIRS`. Eröffnet wird wie jede Strecke nur nach erwartetem Gewinn.
     // Nicht mit Spieler-Stufe 3 an einem Ende (E63), nicht schon bedient.
     if (RIVAL_STRENGTH[agent.strength].contestBusyPairs) {
-      const contest = [...busyPairs.entries()]
-        .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-        .map(([pair]) => pair.split('|') as [string, string])
-        .filter(([from, to]) => {
-          const a = airports[from];
-          const b = airports[to];
-          if (!a || !b || playerTier3At(from) || playerTier3At(to)) return false;
-          if (!nearOwnHub(from) && !nearOwnHub(to)) return false;
-          if (routes.some((r) => pairKeyOf(r.from, r.to) === pairKeyOf(from, to))) return false;
-          if (items.some((it) => pairKeyOf(it.hub, it.target) === pairKeyOf(from, to))) return false;
-          const km = distanceKm(a.coords, b.coords);
-          return km >= MIN_ROUTE_KM && km <= type.maxRange && runwayFits(type.icaoCode, a.maxIcaoCode) && runwayFits(type.icaoCode, b.maxIcaoCode) &&
-            room(from, cls) >= 1 && room(to, cls) >= 1;
-        })
-        .slice(0, RIVAL_CONTEST_PAIRS);
+      const fits = ([from, to]: [string, string]) => {
+        const a = airports[from];
+        const b = airports[to];
+        if (!a || !b || playerTier3At(from) || playerTier3At(to)) return false;
+        if (!nearOwnHub(from) && !nearOwnHub(to)) return false;
+        if (servedPairs.has(pairKeyOf(from, to))) return false;
+        if (items.some((it) => pairKeyOf(it.hub, it.target) === pairKeyOf(from, to))) return false;
+        const km = distanceKm(a.coords, b.coords);
+        return km >= MIN_ROUTE_KM && km <= type.maxRange && runwayFits(type.icaoCode, a.maxIcaoCode) && runwayFits(type.icaoCode, b.maxIcaoCode) &&
+          room(from, cls) >= 1 && room(to, cls) >= 1;
+      };
+      // Die ersten `RIVAL_CONTEST_PAIRS` passenden Paare (die Prüfung hat keine Nebenwirkung; danach nicht weiter prüfen).
+      const contest: [string, string][] = [];
+      for (const [pair] of [...busyPairs.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) {
+        if (contest.length >= RIVAL_CONTEST_PAIRS) break;
+        const ends = pair.split('|') as [string, string];
+        if (fits(ends)) contest.push(ends);
+      }
       for (const [from, to] of contest) items.push({ hub: from, target: to, km: distanceKm(airports[from].coords, airports[to].coords) });
     }
     if (items.length === 0) return null;
@@ -1915,7 +2034,7 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
   if (hubs.length > 0 && uHub < NEW_HUB_CHANCE && !severityGrowthStop) {
     const rivalHubs = new Set(ctx.state.companies.filter((c) => rivalAgentOf(c) !== undefined).flatMap((c) => c.hubs ?? []));
     const playerHubs = new Set(ctx.state.companies.filter((c) => rivalAgentOf(c) === undefined).flatMap((c) => c.hubs ?? []));
-    const ids = Object.keys(airports).sort();
+    const ids = sortedAirportIds(airports);
     const candidates: NewHubCandidate[] = ids.map((id) => {
       const size = sizeOf(id);
       return {
