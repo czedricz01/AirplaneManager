@@ -1,13 +1,23 @@
 # Status
 
 **Kern des Neubaus ohne offene Frage; keine Frage offen.** Mögliche nächste Pakete (nicht Kern des Neubaus):
-(1) Typ-Wahl der Test-Strategien verbessern (Fund 76, 79): Spieltest-Spieler wählen Flugzeuge, die zu ihren Zielen
-passen. (2) Spieltest im Browser durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5, der Hard-KI und der
-kürzeren Rechenzeit). (3) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben beim Erzeugen
+(2) Spieltest im Browser durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5, der Hard-KI, der kürzeren
+Rechenzeit und T1). (3) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben beim Erzeugen
 erhalten). (4) Spielstände in der Cloud testen. (5) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR;
 Fund 80). (6) Rechenzeit im Browser mit 24 Hard-KI in einem langen Spiel messen (R1 nur im Skript gemessen).
+(7) Test-Strategien weiter verbessern (Fund 95, 96): „standard“ mit mehr Reserve, „vorsichtig“ mit mehr als 8 Zielen.
 
-Nächstes Paket: (1) Typ-Wahl der Test-Strategien.
+Nächstes Paket: (3) Deutsche Ortsnamen. (2) braucht einen Menschen am Browser und geht jederzeit nebenher.
+
+Stand: 30.11.2026 · **Paket T1 erledigt** (`balance/T1-typwahl.md`, Funde 95–97, E127): Test-Strategien wählen den
+Typ passend zum Ziel (`fit` in `src/balance/playtest.ts`: je Größenklasse ein bezahlbarer Typ, Wahl nach Rendite =
+Prognose ÷ Kosten). Gute Strategien 1995 +18 bis +110 % (Easy optimierer 431 → 710, luxus 263 → 460 Mio. $), 1970
+und 2025 wenig Änderung; Hard ÷ Easy 1995 27–42 %, 1970 38 % (im Band E125), 2025 53–62 % (wie vorher knapp darüber). Strategien ohne `fit`
+auf das Byte gleich. Fund 79 und 76 haben andere Ursachen als den Typ (Geldmangel bei „standard“, nur 8 geprüfte
+Ziele bei „vorsichtig“). Neues Vergleichs-Skript `scripts/playtest-compare.ts`. Keine Rechnung des Spiels geändert.
+Tests: 1 309 grün (4 neu), Lint ohne Fehler.
+
+Offen aus diesem Stand: nichts.
 
 Stand: 30.11.2026 · O107 = A, O108 = A im Chat entschieden (E125, E126). **Paket R1 erledigt**
 (`balance/R1-rechenzeit.md`, Fund 94): KI-Planung gleich im Ergebnis, etwa 6-mal schneller. 24 Hard-KI ab 1960 im

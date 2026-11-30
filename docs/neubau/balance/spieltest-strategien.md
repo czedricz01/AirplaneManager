@@ -8,6 +8,9 @@ Herausforderung, aber nicht unmöglich; **mehrere Strategien** sollen tragen (Lu
 Dieses Dokument hält die Erkenntnisse fest. Geändert an der Balance wurde **nichts**; die Fragen am Ende sind für eine
 neue Sitzung gedacht.
 
+**Nachtrag T1 (30.11.2026):** Die Strategien mit Ziel Gewinn wählen den Typ jetzt passend zum Ziel (`fit`, E127,
+`T1-typwahl.md`); die Tabelle in Abschnitt 3 beschreibt den Stand davor.
+
 **Nachtrag:** Die Fragen in Abschnitt 10 sind entschieden (O81–O91 → E87–E97); Umsetzung und neue Messung in
 `5.4-spieltest.md`.
 
