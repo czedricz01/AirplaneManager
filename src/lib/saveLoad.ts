@@ -9,7 +9,7 @@ import { normalizeOrders } from './preorders';
 import { normalizeResearch } from './research';
 import { logWarn } from './debugLog';
 import { aircraftList } from '../data/aircraft';
-import { MILESTONES } from '../model/constants';
+import { MAX_AI_AIRLINES, MILESTONES } from '../model/constants';
 import {
   CAMPAIGN_TIERS,
   CHRONICLE_KINDS,
@@ -335,7 +335,7 @@ export function loadSave(raw: any): any {
     capital: finiteOr(raw.capital, 0),
     fleet,
     routes,
-    aiAirlinesCount: finiteOr(raw.aiAirlinesCount, 6),
+    aiAirlinesCount: Math.max(0, Math.min(MAX_AI_AIRLINES, finiteOr(raw.aiAirlinesCount, 6))),
     aiAirlines: asArray<any>(raw.aiAirlines),
     monthlyCapex: asArray<any>(raw.monthlyCapex).filter(c => c && Number.isFinite(c.amount)),
     reportHistory: asArray<any>(raw.reportHistory).filter(r => r && typeof r === 'object'),

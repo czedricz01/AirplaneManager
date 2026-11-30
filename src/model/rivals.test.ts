@@ -164,6 +164,9 @@ describe('Abschnitt 7.3 KI-Stärke', () => {
       assert.ok(strong.fineTuneChance >= weak.fineTuneChance);
       assert.ok(strong.actionsPerMonth >= weak.actionsPerMonth);
       assert.ok(strong.openWithoutProfitChance <= weak.openWithoutProfitChance);
+      assert.ok(Number(strong.buyAffordableType) >= Number(weak.buyAffordableType));
+      assert.ok(strong.playerTargetWeight >= weak.playerTargetWeight && weak.playerTargetWeight >= 1);
+      assert.ok(Number(strong.attackPlayerRoutes) >= Number(weak.attackPlayerRoutes));
     }
   });
 
@@ -173,7 +176,7 @@ describe('Abschnitt 7.3 KI-Stärke', () => {
       [
         [50e6, 2, 4],
         [80e6, 3, 8],
-        [120e6, 4, 12],
+        [160e6, 5, 12],
       ],
     );
   });
@@ -493,7 +496,7 @@ describe('Abschnitt 7.7 Gründung und Startwerte', () => {
 
   it('7.7: Startflotte: erstes Narrowbody, dann Regional; Easy nicht schwächer', () => {
     assert.deepEqual(startFleetKinds('easy'), ['narrowbody', 'regional']);
-    assert.deepEqual(startFleetKinds('hard'), ['narrowbody', 'regional', 'regional', 'regional']);
+    assert.deepEqual(startFleetKinds('hard'), ['narrowbody', 'regional', 'regional', 'regional', 'regional']);
   });
 
   it('7.7: Startflugzeug ist im Monat lieferbar, von der Bauart, wo es sie gibt', () => {

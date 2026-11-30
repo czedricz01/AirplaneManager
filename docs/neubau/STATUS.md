@@ -1,12 +1,22 @@
 # Status
 
-**Kern des Neubaus ohne offene Frage.** Mögliche nächste Pakete (nicht Kern des Neubaus): (1) Spieltest im Browser
+**Kern des Neubaus ohne offene Frage; offen ist O106 (Hard-KI messen).** Mögliche nächste Pakete (nicht Kern des Neubaus): (1) Spieltest im Browser
 durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5). (2) Typ-Wahl der Test-Strategien verbessern (Fund 76,
-79). (3) Rechenzeit mit 12 KI (Fund 53). (4) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben
+79). (3) Rechenzeit mit 24 KI (Fund 53, E121). (4) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben
 beim Erzeugen erhalten). (5) Spielstände in der Cloud testen. (6) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH,
 Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03 statt 1,05 sicherer ins Band (luxus 30 %, Fund 90).
 
-Offen: nichts.
+Offen: O106 (Hard-KI nach E120: Spieltest-Matrix, Langlauf B7.8, Rechenzeit 24 KI; Empfehlung A = messen).
+
+Stand: 30.11.2026 · Wünsche im Chat (kein Paket, E119–E121): (1) **„Simulate“** über „Next month“ schließt bis zu
+24 Monate am Stück ab (`src/lib/simulateMonths.ts`, `src/components/SimulateControl.tsx`); Fragen der Zwischenmonate
+bleiben unbeantwortet, Anhalten bei Pleite, Streik, Szenario-Ende. (2) **Hard-KI stärker** (`balance/E120-hard-ki.md`):
+Vorher wirkte die KI-Stärke fast nicht auf den Spieler (Firmenwert gegen Hard ÷ gegen Normal 0,997), weil die KI seine
+Paare nicht traf und Hard kaum kaufte (168 von 184 Käufen scheiterten am teuersten Typ). Neu nur für Hard: Startkasse
+160 Mio. $, Startflotte 5, Typwahl unter bezahlbaren Typen, Angriff auf Paare des Spielers (Gewicht 3, bis 4 Paare je
+Planung, auch ohne eigenes Drehkreuz; Spieler-Stufe 3 sperrt). Nie Gründung am Spieler-Hub. Nachher 0,585.
+(3) **Bis zu 24 KI** (`MAX_AI_AIRLINES`). Tests: 1 301 grün, Lint ohne Fehler. Im Browser geprüft (Simulate auf
+Desktop und Handy, 24 Monate; Spielstart mit 24 Hard-KI). Nicht gemessen: Spieltest-Matrix, Langlauf (→ O106).
 
 Stand: 29.11.2026 · Wunsch im Chat (kein Paket, E118): „Best fare“ geprüft und Knopf „Auto adjust fares“. Befund:
 Der alte beste Preis (4.10) rechnete richtig, zählte aber nur Direktgäste und füllte die Flugzeuge mit ihnen; freie

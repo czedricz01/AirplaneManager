@@ -63,7 +63,9 @@ import { defaultModelEnv, foundStartRivals, modelGame, planesValue } from "./lib
 import { type PlannerModel } from "./lib/modelRoute";
 import { EMPTY_PLAYER_MONTH, ffpForecast, playerMonth, type PlayerMonth } from "./lib/modelNetwork";
 import { playerFuelPerGallon, playerOverhaulQuote, takeoverAirports, takeoverOffer, takeoverPayments, takeoverRival, worldEventFactor } from "./lib/modelTrades";
-import { modelMonthClose } from "./lib/modelMonthClose";
+import { modelMonthClose, type ModelClose, type ModelCloseInput } from "./lib/modelMonthClose";
+import { simulateMonths } from "./lib/simulateMonths";
+import { SimulateControl, SimulateOverlay } from "./components/SimulateControl";
 import { loadSave, OutdatedSaveError, SAVE_VERSION } from "./lib/saveLoad";
 import {
   milestonePerks
@@ -1015,13 +1017,44 @@ export default function App() {
    * returns every field for the new month, with what only the interface shows (messages, questions, chronicle,
    * newspaper). This sets them.
    */
-  const handleAdvanceMonth = () => {
-    const close = modelMonthClose({
-      month: currentDateOffset, startMonth: startDateOffset, airlineCode, brandingColor: branding.color, selectedHub, difficulty, aiDifficulty, aiAirlinesCount,
-      capital, monthlyCapex, ledgerValues, overdrawnMonths, fleet, routes, airportManagement, reputation, profitStreak, staff, marketing, eventChoices,
-      career, milestones, annualGoal, scenario, reportHistory, aiAirlines, rivals, modelWorld, randomEvents, disruptions,
-      airlineName, chronicle, homeRegion, scenarioStars, gameSettings, autosaveInterval, freeMode, latestReport, getFuelData, getBaseGlobalDemand
-    });
+  const monthCloseInput = (): ModelCloseInput => ({
+    month: currentDateOffset, startMonth: startDateOffset, airlineCode, brandingColor: branding.color, selectedHub, difficulty, aiDifficulty, aiAirlinesCount,
+    capital, monthlyCapex, ledgerValues, overdrawnMonths, fleet, routes, airportManagement, reputation, profitStreak, staff, marketing, eventChoices,
+    career, milestones, annualGoal, scenario, reportHistory, aiAirlines, rivals, modelWorld, randomEvents, disruptions,
+    airlineName, chronicle, homeRegion, scenarioStars, gameSettings, autosaveInterval, freeMode, latestReport, getFuelData, getBaseGlobalDemand
+  });
+
+  const handleAdvanceMonth = () => applyMonthClose(modelMonthClose(monthCloseInput()));
+
+  /** Months closed so far while "Simulate" runs. */
+  const [simulateProgress, setSimulateProgress] = useState<{ done: number; total: number } | null>(null);
+
+  /** "Simulate": closes up to 24 months in a row (src/lib/simulateMonths.ts) and shows the last month's report. */
+  const handleSimulateMonths = async (count: number) => {
+    if (simulateProgress) return;
+    setSimulateProgress({ done: 0, total: count });
+    try {
+      const result = await simulateMonths(monthCloseInput(), count, async (done, total) => {
+        setSimulateProgress({ done, total });
+        // Lets the browser draw the progress before the next month is computed.
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      // The questions of the months in between are gone; those of the last month stay.
+      if (result.monthsRun > 1) setPendingDecisions([]);
+      applyMonthClose(result);
+      const stopped = result.stoppedBy
+        ? ` Stopped early: ${result.stoppedBy === 'bankrupt' ? 'bankruptcy' : result.stoppedBy === 'strike' ? 'the unions called a strike' : 'the scenario has ended'}.`
+        : '';
+      setToast(`Simulated ${result.monthsRun} month${result.monthsRun === 1 ? '' : 's'}.${stopped}`);
+    } catch (e) {
+      logError('month', 'Simulating months failed', e);
+      setAppAlert(`Simulating failed: ${(e as Error)?.message || 'unknown error'}. The game stays at the month before.`);
+    } finally {
+      setSimulateProgress(null);
+    }
+  };
+
+  const applyMonthClose = (close: ModelClose) => {
     const m = close.month;
     setCapital(m.capital);
     setMonthlyCapex([...m.monthlyCapex]);
@@ -3039,8 +3072,9 @@ export default function App() {
                       than the screen, so on upright phones it sits above the bottom
                       navigation. */}
                   {activeWindow === 'map' && !isPlanningRoute && !editingCabinRouteId && !editingPricingRouteId && (
-                    <div className="absolute bottom-4 right-4 rail:bottom-6 rail:right-6 short:bottom-3 short:right-3 z-[1000] pointer-events-auto">
-                      <Button variant="primary" size="lg" onClick={handleAdvanceMonth} data-tour="next-month" title="Close this month and move to the next">
+                    <div className="absolute bottom-4 right-4 rail:bottom-6 rail:right-6 short:bottom-3 short:right-3 z-[1000] pointer-events-auto flex flex-col items-end gap-2">
+                      <SimulateControl onSimulate={handleSimulateMonths} progress={simulateProgress} />
+                      <Button variant="primary" size="lg" onClick={handleAdvanceMonth} disabled={simulateProgress !== null} data-tour="next-month" title="Close this month and move to the next">
                         Next month
                         <ChevronRight size={16} aria-hidden="true" />
                       </Button>
@@ -3052,6 +3086,8 @@ export default function App() {
           </>
         </div>
       </div>
+
+      {simulateProgress && <SimulateOverlay progress={simulateProgress} />}
 
       {/* Global Bottom Branding has been removed per user request */}
       

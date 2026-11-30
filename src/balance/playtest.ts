@@ -398,7 +398,7 @@ function faresFor(state: ReturnType<typeof modelGame>['state'], g: Game, route: 
 // Ein Spiel
 // ===========================================================================
 
-export function play(s: PlaySettings, onYear?: (year: number, cash: number) => void): PlayResult {
+export function play(s: PlaySettings, onYear?: (year: number, cash: number, game: Readonly<AppGame>) => void): PlayResult {
   const t0 = Date.now();
   const st = s.strategy;
   const rng = rngOf(s.seed * 7919 + 13);
@@ -513,7 +513,7 @@ export function play(s: PlaySettings, onYear?: (year: number, cash: number) => v
       events.push(`${ym(r.month - 1)} PLEITE`);
       break;
     }
-    if (g.month % 12 === 0) onYear?.(1960 + g.month / 12, g.capital);
+    if (g.month % 12 === 0) onYear?.(1960 + g.month / 12, g.capital, g);
   }
 
   const routes: PlayRoute[] = [...log.values()].map((e) => {

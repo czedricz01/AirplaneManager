@@ -394,6 +394,38 @@ describe('Abschnitt 7.13 Neues Drehkreuz', () => {
   });
 });
 
+describe('Angriff auf Strecken des Spielers (E120)', () => {
+  /** KI in FRA, deren Ziele ab FRA alle schon bedient sind, mit einem freien Flugzeug; der Spieler fliegt CDG–MAD. */
+  const attackWorld = (strength: RivalStrength, playerHolding: Partial<HoldingState> = {}) => {
+    const planes = [1, 2, 3, 4].map((i) => rivalAircraft('flag', A320, M, `k-p${i}`));
+    const k = rival('k', {
+      aircraft: planes,
+      routes: [route('k-r1', planes[0], 'FRA', 'MAD', 14), route('k-r2', planes[1], 'FRA', 'CDG', 14), route('k-r3', planes[2], 'FRA', 'FCO', 14)],
+      airports: { FRA: hubHolding({ slots: { Narrowbody: 21 } }), MAD: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }), CDG: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }), FCO: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }) },
+    }, 'flag', strength);
+    const me = player();
+    const mine = { ...me, routes: [route('me-r1', me.aircraft[0], 'CDG', 'MAD', 14)], airports: { CDG: hubHolding({ slots: { Narrowbody: 7 }, ...playerHolding }), MAD: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }) } };
+    const close = closeMonth(world([k, mine], { randomEvents: BOOM }), rivalDecisions);
+    return after(close.state, 'k').routes.find((r) => [r.from, r.to].sort().join('-') === 'CDG-MAD');
+  };
+
+  it('Hard fliegt ein Paar des Spielers, auch ohne eigenes Drehkreuz an einem Ende', () => {
+    assert.ok(attackWorld('hard'), 'KI fliegt CDG–MAD');
+  });
+
+  it('Normal greift nicht an; Spieler-Stufe 3 an einem Ende sperrt auch Hard (E63)', () => {
+    assert.equal(attackWorld('normal'), undefined);
+    assert.equal(attackWorld('hard', { managementTier: 3 }), undefined);
+  });
+
+  it('Hard gründet nie am Drehkreuz des Spielers', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const k = foundRivalCompany(world([player()], { seed, randomEvents: BOOM }), 'hard', [{ code: 'AF', hub: 'CDG', founded: 1933, personality: 'flag' }]);
+      assert.ok(!k || !(k.hubs ?? []).includes('CDG'));
+    }
+  });
+});
+
 describe('Abschnitt 7.7 Gründung und Nachrücken', () => {
   it('7.7: die neue KI hat Startkasse nach Stärke, Startflotte mit Kabine, Stufe 2 und einen bedienten Schalter am Drehkreuz, Ruf 50, Zuschuss', () => {
     // Nachfrage-Boom, damit jedes Drehkreuz der kleinen Test-Welt eine Strecke mit Gewinn hat (E71): Der Test prüft

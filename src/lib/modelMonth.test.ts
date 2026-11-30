@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import type { AiAirline } from '../components/CompetitorsView';
 import type { OwnedAircraft } from '../components/MyFleetView';
 import { aircraftList } from '../data/aircraft';
-import { REPORT_HISTORY_MONTHS } from '../model/constants';
+import { REPORT_HISTORY_MONTHS, RIVAL_STRENGTH } from '../model/constants';
 import type { CloseNews, CompanyState, RouteState } from '../model/monthClose';
 import { createOwnedAircraft, defaultCabin } from './fleet';
 import { createGameSystems, type Disruption as AppDisruption } from './gameState';
@@ -316,7 +316,7 @@ describe('KI eines neuen Spiels nach dem Modell (5.2b, 7.7)', () => {
     const b = foundStartRivals(start({ aiAirlinesCount: 2 }), ENV);
     assert.deepEqual(a.rivals.map((r) => r.company.id), b.rivals.map((r) => r.company.id));
     const hard = foundStartRivals(start({ aiAirlinesCount: 1, aiDifficulty: 'Hard' }), ENV);
-    assert.equal(hard.rivals[0].company.aircraft.length, 4);
+    assert.equal(hard.rivals[0].company.aircraft.length, RIVAL_STRENGTH.hard.startFleet);
     assert.deepEqual(foundStartRivals(start({ aiAirlinesCount: 0 }), ENV).rivals, []);
     assert.ok(START_RIVAL_TRIES >= 1);
   });
