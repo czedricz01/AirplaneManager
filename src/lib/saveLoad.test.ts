@@ -132,3 +132,26 @@ test('a scenario the game no longer knows is played on as a free game', () => {
   assert.equal(tracked.scenario.floorStreak, 2);
   assert.deepEqual(tracked.scenario.met, ['capital']);
 });
+
+test('retired airport codes in a save are rewritten on load (Z5: EAP/MLH → BSL, VVR → VRN)', () => {
+  const loaded = loadSave({
+    ...save(),
+    selectedHub: 'EAP',
+    routes: [
+      { id: 'r1', origin: 'EAP', destination: 'VVR', schedule: [] },
+      { id: 'r2', origin: 'MLH', destination: 'EAP', schedule: [] }
+    ],
+    airportManagement: {
+      EAP: { level: 2, slots: { narrowbody: 4 } },
+      BSL: { level: 3, slots: { narrowbody: 2, regional: 1 } }
+    },
+    rivals: [{ code: 'XX', company: { hubs: ['MLH'], airports: { MLH: { managementTier: 2, slots: {} } }, routes: [] } }]
+  });
+  assert.equal(loaded.selectedHub, 'BSL');
+  assert.deepEqual(loaded.routes.map((r: any) => [r.id, r.origin, r.destination]), [['r1', 'BSL', 'VRN']]);
+  assert.deepEqual(Object.keys(loaded.airportManagement), ['BSL']);
+  assert.equal(loaded.airportManagement.BSL.level, 3);
+  assert.deepEqual(loaded.airportManagement.BSL.slots, { regional: 1, narrowbody: 6, widebody: 0 });
+  assert.deepEqual(loaded.rivals[0].company.hubs, ['BSL']);
+  assert.deepEqual(Object.keys(loaded.rivals[0].company.airports), ['BSL']);
+});

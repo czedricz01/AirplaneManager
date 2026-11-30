@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import type { AirportRow } from '../../src/data/airportTypes';
 import { airportRows } from '../../src/data/airportsRows';
 import { moreAirportRows } from '../../src/data/moreAirportsRows';
+import { RETIRED_AIRPORTS } from '../../src/lib/retiredAirports';
 import { TRAFFIC } from './data';
 import { statsRow } from './series';
 
@@ -34,6 +35,28 @@ function render(name: string, rows: readonly AirportRow[], comment: string): str
   });
   return `${HEADER}//\n// ${comment}\n\nexport const ${name}: AirportRow[] = [\n${lines.join(',\n')},\n];\n`;
 }
+
+/**
+ * Eine Stadt, ein Flughafen-Eintrag je Anlage (Z5): Basel-Mulhouse stand dreimal im Spiel (EAP, BSL, MLH), Verona
+ * zweimal (VRN, VVR). Gestrichene Codes dürfen nicht zurückkommen, und zwei Einträge an derselben Stelle (unter 1 km)
+ * sind dieselbe Anlage. Alte Spielstände schreibt `src/lib/retiredAirports.ts` beim Laden um.
+ */
+function checkNoDoubles(rows: readonly AirportRow[]): void {
+  for (const r of rows) {
+    if (RETIRED_AIRPORTS[r[0]]) throw new Error(`${r[0]} ist gestrichen (jetzt ${RETIRED_AIRPORTS[r[0]]})`);
+  }
+  for (const id of Object.keys(TRAFFIC)) {
+    if (!rows.some((r) => r[0] === id)) throw new Error(`Quelldaten für ${id}, aber kein Flughafen im Spiel`);
+  }
+  for (let i = 0; i < rows.length; i++) {
+    for (let j = i + 1; j < rows.length; j++) {
+      const [a, b] = [rows[i], rows[j]];
+      const km = 111 * Math.hypot(a[2] - b[2], (a[3] - b[3]) * Math.cos((a[2] * Math.PI) / 180));
+      if (km < 1) throw new Error(`${a[0]} und ${b[0]} liegen an derselben Stelle (doppelter Eintrag?)`);
+    }
+  }
+}
+checkNoDoubles([...airportRows, ...moreAirportRows]);
 
 writeFileSync(
   path.join(root, 'src/data/airportsRows.ts'),

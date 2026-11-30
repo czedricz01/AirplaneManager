@@ -1,27 +1,27 @@
 # Status
 
-**Kern des Neubaus ohne offene Frage; keine Frage offen.** Zusatzpakete (nicht Kern des Neubaus), Auswahl im Chat
-vom 30.11.2026 (E128):
+**Kern des Neubaus fertig. Offen: Fragen O109–O113** (`ENTSCHEIDUNGEN.md`, Abschnitt „Offen“). Zusatzpakete
+(nicht Kern des Neubaus), Auswahl im Chat vom 30.11.2026 (E128):
 
 | Nr. | Paket | Status |
 |---|---|---|
-| (5) | Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR; Fund 80 in `balance/D1-stadtwerte.md`) | erledigt (E129) |
-| (4) | Spielstände in der Cloud testen (Speichern und Laden); mit O109, O110, O113 (E130, E131, E134) | **als Nächstes** |
-| (2) | Spieltest im Browser durch einen Menschen (Fund 76; mit den Werten aus D1–D5, der Hard-KI, R1 und T1) | offen, braucht einen Menschen, geht jederzeit nebenher |
-| (6) | Rechenzeit im Browser mit 24 Hard-KI in einem langen Spiel messen (R1 nur im Skript gemessen); zusammen mit (2) | offen, braucht einen Menschen |
-| (3) | Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55) | verworfen (E128) |
-| (7) | Test-Strategien weiter verbessern (Fund 95, 96 in `balance/T1-typwahl.md`) | verworfen (E128) |
+| (5) | Doppelte Flughäfen streichen (Fund 80) | erledigt (Z5, E129, `balance/Z5-doppelte-flughaefen.md`) |
+| (4) | Spielstände in der Cloud testen | erledigt (Z4, E130, `balance/Z4-cloud-spielstaende.md`); echte Konten und Geräte → Mensch |
+| (2) | Spieltest im Browser | automatisch erledigt (Z26, E131, `balance/Z26-browser-test.md`); Spielgefühl → Mensch |
+| (6) | Rechenzeit im Browser mit 24 Hard-KI | erledigt (Z26, Fund 110) |
+| (3) | Deutsche Ortsnamen (Fund 55) | verworfen (E128) |
+| (7) | Test-Strategien weiter verbessern (Fund 95, 96) | verworfen (E128) |
 
-Nächstes Paket: (4) Spielstände in der Cloud testen. Dazu kommen die Aufträge aus O109–O113 (E130–E134: gepackt speichern, Kopie „(other device)“, Kuwait-Koordinaten, Paket „Bedienung“, Supabase-SQL). (2) und (6) brauchen einen Menschen am Browser.
+Nächstes Paket: hängt an den Antworten auf O109–O113. Empfehlung: zuerst O109 (Speichern scheitert mit vielen KI
+ab etwa 1988).
 
-Stand: 30.11.2026 · O109–O113 = A im Chat entschieden (E130–E134) und **Paket (5) erledigt** (E129, Fund 80): Basel nur
-noch als BSL (Verkehr von EAP, BSL, MLH zusammen), Verona nur noch als VRN; 625 Flughäfen. `SAVE_VERSION` 10: ältere
-Spielstände werden beim Laden gelöscht (E75). Daten neu erzeugt mit `scripts/airport-traffic/build.ts`. Balance-Skript
-16 ok · 0 Abweichung · 25 Info (unverändert). Tests: 1 309 grün, Lint ohne Fehler. Im Browser nicht geprüft. Die
-Fragetexte zu O109–O113 liegen nicht im Repository; eingetragen ist der Wortlaut der Antworten aus dem Chat.
+Stand: 30.11.2026 · **Pakete Z5, Z4, Z26 erledigt** (Funde 98–111, E129–E131). Z5: Basel nur noch BSL, Verona nur
+VRN, alte Spielstände werden beim Laden umgeschrieben (`src/lib/retiredAirports.ts`). Z4: Cloud-Speichern im Kern
+richtig, RLS geprüft (nur lesend), zwei Fehler behoben (Geräte-Uhr, 60-s-Zeitlimit). Z26: Browser-Messung mit
+24 Hard-KI 1960–1990: Abschluss 1972 1,6 s, 1990 2,6 s je Monat (mit Rückweg 3–3,6 s); ab Mitte/Ende 1988 scheitert
+das Speichern im Browser (Fund 105); drei kleine Bedien-Fehler behoben. Tests: 1 333 grün, Lint ohne Fehler.
 
-Offen aus diesem Stand: Die Aufträge O109–O113 (E130–E134) haben noch kein Paket; Vorschlag: (4) enthält O109, O110,
-O113; O111 und O112 als kleine Zusatzpakete.
+Offen aus diesem Stand: O109–O113; Spieltest durch einen Menschen; Cloud-Test mit echten Konten und zwei Geräten.
 
 Stand: 30.11.2026 · Auswahl der Zusatzpakete im Chat (E128): (2), (4), (5), (6) machen, (3) und (7) verworfen. Kein
 Code geändert.
@@ -987,4 +987,4 @@ erfassen. Kein Code ändern. Ergebnis nach `bestand/VORLAGE.md`.
 | 28.11.2026 | D4 | O102 = B, O103 = B, O104 = A (E109–E111): Wachstum 1,3, `DEMAND_SCALE` 9,5, Flag-Kaufneigung 0,5, Band B7.10 bis 30 %; Langlauf 21 ok · 0 Abweichung · 33 Info; 1970 Hard 23–28 % von Easy (`balance/D4-bericht.md`, Funde 87–89) → O105 |
 | 30.11.2026 | O107, O108, R1 | O107 = A (E125: Hard-Band 25–50 %), O108 = A (E126); Paket R1: KI-Planung etwa 6-mal schneller bei gleichem Ergebnis (1972 1,7 statt 10,9 s je Monat, bis 1989 ≤ 2,3 s; `balance/R1-rechenzeit.md`, Fund 94) |
 | 30.11.2026 | Auswahl | Zusatzpakete im Chat ausgewählt (E128): (2), (4), (5), (6) machen, (3) deutsche Ortsnamen und (7) Test-Strategien verworfen; nächstes Paket (5) |
-| 30.11.2026 | O109–O113, (5) | O109–O113 = A (E130–E134); Paket (5): doppelte Flughäfen gestrichen (BSL, VRN; E129, `SAVE_VERSION` 10), 625 Flughäfen |
+| 30.11.2026 | Z5, Z4, Z26 | Doppelte Flughäfen gestrichen (E129), Cloud-Spielstände geprüft und zwei Fehler behoben (E130), Browser-Test und Rechenzeit mit 24 Hard-KI (E131); Funde 98–111; neue Fragen O109–O113 |

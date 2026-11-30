@@ -8,6 +8,7 @@ import { normalizeGoal, normalizeOffer } from './annualGoals';
 import { normalizeOrders } from './preorders';
 import { normalizeResearch } from './research';
 import { logWarn } from './debugLog';
+import { remapRetiredAirports, usesRetiredAirports } from './retiredAirports';
 import { aircraftList } from '../data/aircraft';
 import { MAX_AI_AIRLINES, MILESTONES } from '../model/constants';
 import {
@@ -46,10 +47,13 @@ import {
  * missing or broken number (`undefined`, NaN) would spread through every sum of
  * the economy. Every check here keeps the value when it is usable and puts in a
  * neutral one when it is not.
+ *
+ * Flughafen-Codes, die das Spiel nicht mehr kennt (Doppel-Einträge, Z5), schreibt `retiredAirports.ts` vorher auf den
+ * verbleibenden Code um.
  */
 
 /** Written into every new save. Raise it whenever the shape changes; older saves are then deleted on load. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 9;
 
 /** Thrown for a save written by an older version of the game. */
 export class OutdatedSaveError extends Error {
@@ -314,6 +318,11 @@ export function loadSave(raw: any): any {
   const version = Number.isFinite(raw.saveVersion) ? raw.saveVersion : 1;
   if (version < SAVE_VERSION) throw new OutdatedSaveError(version);
   if (version > SAVE_VERSION) throw new Error(`Savegame version ${version} is newer than this game (${SAVE_VERSION})`);
+  // Gestrichene Flughafen-Codes (Z5: EAP/MLH → BSL, VVR → VRN) auf den verbleibenden Code umschreiben.
+  if (usesRetiredAirports(raw)) {
+    logWarn('saves', 'Renamed retired airport codes while loading (EAP/MLH → BSL, VVR → VRN)');
+    raw = remapRetiredAirports(raw);
+  }
 
   const fleet = asArray<any>(raw.fleet).filter(p => p && p.registration).map(loadPlane);
   const routes = loadRoutes(raw.routes);
