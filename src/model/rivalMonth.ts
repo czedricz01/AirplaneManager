@@ -122,7 +122,9 @@ import {
   RIVAL_SLOT_IDLE_MONTHS,
   RIVAL_SLOT_SHARE_HUB,
   RIVAL_SLOT_SHARE_OTHER,
-  RIVAL_ATTACK_PAIRS,
+  RIVAL_CONTEST_MAX_HUB_KM,
+  RIVAL_CONTEST_MIN_ROUTE_MONTHS,
+  RIVAL_CONTEST_PAIRS,
   RIVAL_STRENGTH,
   RIVAL_SUBSIDY_ENABLED,
   SALE_TO_LIQUIDATION_MONTHS,
@@ -285,8 +287,6 @@ export interface TargetCandidate {
   readonly playerTier3: boolean;
   /** Bedient die KI das Paar schon? */
   readonly served: boolean;
-  /** Fliegt der Spieler das Paar, oder ist das Ziel ein Drehkreuz des Spielers (E120)? */
-  readonly playerTarget?: boolean;
 }
 
 /** Was die Vorauswahl über Drehkreuz und Flugzeug weiß. */
@@ -328,14 +328,11 @@ export function preselectScore(target: TargetCandidate, ctx: PreselectContext): 
   const crowding = target.otherRivalHub
     ? PRESELECT_RIVAL_HUB_WEIGHT
     : 1 / (1 + target.otherDepartures / PRESELECT_CROWDING_DEPARTURES);
-  // Hard sucht die Märkte des Spielers (E120).
-  const player = target.playerTarget ? RIVAL_STRENGTH[ctx.strength].playerTargetWeight : 1;
   return (
     Math.sqrt(Math.max(0, hub * dest)) *
     Math.min(1, target.km / (PRESELECT_RANGE_SHARE * ctx.rangeKm)) *
     longHaulFactor(ctx.personality, target.km) *
-    crowding *
-    player
+    crowding
   );
 }
 
@@ -1504,18 +1501,17 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       : 0;
   const playerTier3At = (id: string) => others.some((o) => (o.airports[id]?.managementTier ?? 0) >= MAX_MANAGEMENT_TIER);
   const otherRoutes = others.flatMap((o) => o.routes.map((r) => ({ origin: r.from, destination: r.to, weeklyFrequency: r.departuresPerWeek / 2 })));
-  // Märkte des Spielers (Gesellschaften ohne KI): Paare und Drehkreuze, für `playerTargetWeight` (E120).
-  const playerCompanies = others.filter((o) => rivalAgentOf(o) === undefined);
-  const playerPairs = new Set(playerCompanies.flatMap((o) => o.routes.map((r) => pairKeyOf(r.from, r.to))));
-  /** Abflüge je Woche des Spielers je Paar (Schlüssel „von|nach“ in fester Reihenfolge), für den Angriff (E120). */
-  const playerPairDepartures = new Map<string, number>();
-  for (const o of playerCompanies) {
-    for (const r of o.routes) {
-      const [from, to] = r.from < r.to ? [r.from, r.to] : [r.to, r.from];
-      playerPairDepartures.set(`${from}|${to}`, (playerPairDepartures.get(`${from}|${to}`) ?? 0) + r.departuresPerWeek);
-    }
+  // Eingeführte Paare anderer Gesellschaften (Spieler und KI gleich, mindestens `RIVAL_CONTEST_MIN_ROUTE_MONTHS` alt)
+  // mit ihren Abflügen je Woche, für die Konkurrenz-Prüfung (E120, E123). Schlüssel „von|nach“ in fester Reihenfolge.
+  const busyPairs = new Map<string, number>();
+  for (const r of others.flatMap((o) => o.routes)) {
+    if (r.ageMonths < RIVAL_CONTEST_MIN_ROUTE_MONTHS) continue;
+    const [from, to] = r.from < r.to ? [r.from, r.to] : [r.to, r.from];
+    busyPairs.set(`${from}|${to}`, (busyPairs.get(`${from}|${to}`) ?? 0) + r.departuresPerWeek);
   }
-  const playerHubIds = new Set(playerCompanies.flatMap((o) => o.hubs ?? []));
+  /** Liegt ein eigenes Drehkreuz höchstens `RIVAL_CONTEST_MAX_HUB_KM` von `id` (E122)? */
+  const nearOwnHub = (id: string) =>
+    hubs.some((h) => airports[h] && airports[id] && distanceKm(airports[h].coords, airports[id].coords) <= RIVAL_CONTEST_MAX_HUB_KM);
   const otherRivalHubs = new Set(
     others.filter((o) => {
       const a = rivalAgentOf(o);
@@ -1620,7 +1616,6 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
           slotsFree: hubRoom >= 1 && room(id, cls) >= 1,
           playerTier3: playerTier3At(hub) || playerTier3At(id),
           served: routes.some((r) => pairKeyOf(r.from, r.to) === pairKeyOf(hub, id)),
-          playerTarget: playerPairs.has(pairKeyOf(hub, id)) || playerHubIds.has(id),
         };
       });
       const hubSize = sizeOf(hub);
@@ -1631,24 +1626,27 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       );
       for (const i of chosen) items.push({ hub, target: ids[i], km: candidates[i].km });
     }
-    // Angriff (E120): Hard prüft zusätzlich Paare des Spielers, auch ohne eigenes Drehkreuz an einem Ende; die meisten
-    // Abflüge zuerst, höchstens `RIVAL_ATTACK_PAIRS`. Nicht mit Spieler-Stufe 3 an einem Ende (E63), nicht schon bedient.
-    if (RIVAL_STRENGTH[agent.strength].attackPlayerRoutes) {
-      const attack = [...playerPairDepartures.entries()]
+    // Konkurrenz (E120, E123): Hard prüft zusätzlich eingeführte Paare anderer Gesellschaften (Spieler und KI gleich),
+    // auch ohne eigenes Drehkreuz an einem Ende, aber nur mit einem eigenen Drehkreuz in der Nähe eines Endes; die
+    // meisten Abflüge zuerst, höchstens `RIVAL_CONTEST_PAIRS`. Eröffnet wird wie jede Strecke nur nach erwartetem Gewinn.
+    // Nicht mit Spieler-Stufe 3 an einem Ende (E63), nicht schon bedient.
+    if (RIVAL_STRENGTH[agent.strength].contestBusyPairs) {
+      const contest = [...busyPairs.entries()]
         .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
         .map(([pair]) => pair.split('|') as [string, string])
         .filter(([from, to]) => {
           const a = airports[from];
           const b = airports[to];
           if (!a || !b || playerTier3At(from) || playerTier3At(to)) return false;
+          if (!nearOwnHub(from) && !nearOwnHub(to)) return false;
           if (routes.some((r) => pairKeyOf(r.from, r.to) === pairKeyOf(from, to))) return false;
           if (items.some((it) => pairKeyOf(it.hub, it.target) === pairKeyOf(from, to))) return false;
           const km = distanceKm(a.coords, b.coords);
           return km >= MIN_ROUTE_KM && km <= type.maxRange && runwayFits(type.icaoCode, a.maxIcaoCode) && runwayFits(type.icaoCode, b.maxIcaoCode) &&
             room(from, cls) >= 1 && room(to, cls) >= 1;
         })
-        .slice(0, RIVAL_ATTACK_PAIRS);
-      for (const [from, to] of attack) items.push({ hub: from, target: to, km: distanceKm(airports[from].coords, airports[to].coords) });
+        .slice(0, RIVAL_CONTEST_PAIRS);
+      for (const [from, to] of contest) items.push({ hub: from, target: to, km: distanceKm(airports[from].coords, airports[to].coords) });
     }
     if (items.length === 0) return null;
     const busy = busyMinutesOf(plane, base.routes);

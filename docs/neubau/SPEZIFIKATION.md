@@ -2458,8 +2458,7 @@ der neutrale Wert. Die Liste ist eine Konstante im Modell, die Rivalen-Ansicht z
   | Verlierer und Eröffnungen je Monat | 1 | 1 | 2 | 7.8, 7.9 |
   | Eröffnung nur mit erwartetem Gewinn > 0 | nein (jeder 2. Versuch) | ja | ja | 7.9 |
   | Typwahl beim Kauf nur unter bezahlbaren Typen (`buyAffordableType`) | nein | nein | ja (E120) | 7.11 |
-  | Paare und Drehkreuze des Spielers in der Vorauswahl × (`playerTargetWeight`) | 1 | 1 | 3 (E120) | 7.9 |
-  | Angriff: bis zu `RIVAL_ATTACK_PAIRS` = 4 Paare des Spielers prüfen, auch ohne eigenes Drehkreuz (`attackPlayerRoutes`) | nein | nein | ja (E120) | 7.9 |
+  | Konkurrenz: bis zu `RIVAL_CONTEST_PAIRS` = 4 eingeführte Paare anderer Gesellschaften (Spieler und KI gleich, ab 6 Monaten) prüfen, auch ohne eigenes Drehkreuz, aber nur mit eigenem Drehkreuz ≤ 600 km von einem Ende; Eröffnung nur nach erwartetem Gewinn (`contestBusyPairs`, E122, E123) | nein | nein | ja (E120) | 7.9 |
 
 - Neu: keine Wirkung auf Nachfrage, Preise, Treibstoff oder Kabine (E4, W3). Die Easy-Kabine mit 85 % First
   entfällt: Sie gehörte zu den Easy-Preisen von 2,25 × Grundpreis und wäre zum Marktpreis nur ein Fehler im Modell,

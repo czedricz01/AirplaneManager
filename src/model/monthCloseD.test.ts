@@ -13,7 +13,7 @@ import { atCost } from './basics';
 import { deskCapacity } from './satisfaction';
 import { slotLimit, slotResalePrice } from './airportCosts';
 import { subsidyIncome } from './costTotals';
-import { DESK_OVERLOAD_FROM, MINUTES_PER_WEEK, RIVAL_STRENGTH, RIVAL_TURN_MINUTES, type RivalPersonality, type RivalStrength, type WorldRegion } from './constants';
+import { DESK_OVERLOAD_FROM, MINUTES_PER_WEEK, RIVAL_CONTEST_MAX_HUB_KM, RIVAL_CONTEST_MIN_ROUTE_MONTHS, RIVAL_STRENGTH, RIVAL_TURN_MINUTES, type RivalPersonality, type RivalStrength, type WorldRegion } from './constants';
 import { aircraftValue, newAircraftPrice } from './fleet';
 import { refitCabinCondition, refitPrice, saleProceeds } from './fleetMarket';
 import {
@@ -394,28 +394,56 @@ describe('Abschnitt 7.13 Neues Drehkreuz', () => {
   });
 });
 
-describe('Angriff auf Strecken des Spielers (E120)', () => {
-  /** KI in FRA, deren Ziele ab FRA alle schon bedient sind, mit einem freien Flugzeug; der Spieler fliegt CDG–MAD. */
-  const attackWorld = (strength: RivalStrength, playerHolding: Partial<HoldingState> = {}) => {
+describe('Konkurrenz auf eingeführten Paaren (E120, E122, E123)', () => {
+  /** KI in FRA, deren Ziele ab FRA alle schon bedient sind, mit einem freien Flugzeug; der Spieler (oder eine andere KI) fliegt CDG–MAD. */
+  const attackWorld = (strength: RivalStrength, playerHolding: Partial<HoldingState> = {}, opts: { hub?: 'FRA' | 'FCO'; age?: number; owner?: 'player' | 'rival' } = {}) => {
+    const hub = opts.hub ?? 'FRA';
+    const others = (['FRA', 'MAD', 'CDG', 'FCO'] as const).filter((id) => id !== hub);
     const planes = [1, 2, 3, 4].map((i) => rivalAircraft('flag', A320, M, `k-p${i}`));
+    const holdings: Record<string, HoldingState> = { [hub]: hubHolding({ slots: { Narrowbody: 21 } }) };
+    for (const id of others) holdings[id] = hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } });
     const k = rival('k', {
       aircraft: planes,
-      routes: [route('k-r1', planes[0], 'FRA', 'MAD', 14), route('k-r2', planes[1], 'FRA', 'CDG', 14), route('k-r3', planes[2], 'FRA', 'FCO', 14)],
-      airports: { FRA: hubHolding({ slots: { Narrowbody: 21 } }), MAD: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }), CDG: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }), FCO: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }) },
+      routes: others.map((id, i) => route(`k-r${i + 1}`, planes[i], hub, id, 14)),
+      airports: holdings,
+      hubs: [hub],
     }, 'flag', strength);
     const me = player();
-    const mine = { ...me, routes: [route('me-r1', me.aircraft[0], 'CDG', 'MAD', 14)], airports: { CDG: hubHolding({ slots: { Narrowbody: 7 }, ...playerHolding }), MAD: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }) } };
-    const close = closeMonth(world([k, mine], { randomEvents: BOOM }), rivalDecisions);
+    const mine = {
+      ...me,
+      routes: [{ ...route('me-r1', me.aircraft[0], 'CDG', 'MAD', 14), ageMonths: opts.age ?? 24 }],
+      airports: { CDG: hubHolding({ slots: { Narrowbody: 7 }, ...playerHolding }), MAD: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }) },
+    };
+    const otherPlane = rivalAircraft('lcc', A320, M, 'o-p1');
+    const otherRival = rival('o', {
+      aircraft: [otherPlane],
+      routes: [{ ...route('o-r1', otherPlane, 'CDG', 'MAD', 14), ageMonths: opts.age ?? 24 }],
+      airports: { CDG: hubHolding({ slots: { Narrowbody: 7 } }), MAD: hubHolding({ managementTier: 0, slots: { Narrowbody: 7 } }) },
+      hubs: ['CDG'],
+    }, 'lcc', 'normal');
+    const owner = opts.owner === 'rival' ? [{ ...me, routes: [] }, otherRival] : [mine];
+    const close = closeMonth(world([k, ...owner], { randomEvents: BOOM }), rivalDecisions);
     return after(close.state, 'k').routes.find((r) => [r.from, r.to].sort().join('-') === 'CDG-MAD');
   };
 
-  it('Hard fliegt ein Paar des Spielers, auch ohne eigenes Drehkreuz an einem Ende', () => {
-    assert.ok(attackWorld('hard'), 'KI fliegt CDG–MAD');
+  it('Hard fliegt ein eingeführtes fremdes Paar, auch ohne eigenes Drehkreuz an einem Ende: das des Spielers wie das einer KI', () => {
+    assert.ok(attackWorld('hard'), 'KI fliegt CDG–MAD des Spielers');
+    assert.ok(attackWorld('hard', {}, { owner: 'rival' }), 'KI fliegt CDG–MAD einer anderen KI');
   });
 
   it('Normal greift nicht an; Spieler-Stufe 3 an einem Ende sperrt auch Hard (E63)', () => {
     assert.equal(attackWorld('normal'), undefined);
     assert.equal(attackWorld('hard', { managementTier: 3 }), undefined);
+  });
+
+  it('E122: keine Konkurrenz ohne eigenes Drehkreuz in der Nähe eines Endes und nicht auf junge Strecken des Spielers', () => {
+    // FCO liegt über RIVAL_CONTEST_MAX_HUB_KM von CDG und MAD, FRA von CDG darunter.
+    assert.ok(distanceKm(AIRPORTS.FCO.coords, AIRPORTS.CDG.coords) > RIVAL_CONTEST_MAX_HUB_KM);
+    assert.ok(distanceKm(AIRPORTS.FCO.coords, AIRPORTS.MAD.coords) > RIVAL_CONTEST_MAX_HUB_KM);
+    assert.ok(distanceKm(AIRPORTS.FRA.coords, AIRPORTS.CDG.coords) <= RIVAL_CONTEST_MAX_HUB_KM);
+    assert.equal(attackWorld('hard', {}, { hub: 'FCO' }), undefined);
+    assert.equal(attackWorld('hard', {}, { age: RIVAL_CONTEST_MIN_ROUTE_MONTHS - 1 }), undefined);
+    assert.ok(attackWorld('hard', {}, { age: RIVAL_CONTEST_MIN_ROUTE_MONTHS }));
   });
 
   it('Hard gründet nie am Drehkreuz des Spielers', () => {

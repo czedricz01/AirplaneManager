@@ -6,7 +6,20 @@ durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5). (2) Typ-Wahl d
 beim Erzeugen erhalten). (5) Spielstände in der Cloud testen. (6) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH,
 Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03 statt 1,05 sicherer ins Band (luxus 30 %, Fund 90).
 
-Offen: O106 (Hard-KI nach E120: Spieltest-Matrix, Langlauf B7.8, Rechenzeit 24 KI; Empfehlung A = messen).
+Offen: O106 (Hard-KI nach E120–E123: Spieltest-Matrix, Langlauf B7.8, Rechenzeit 24 KI; Empfehlung A = messen).
+
+Stand: 30.11.2026 · Wunsch im Chat (kein Paket, E123): KI zielt auf Gewinn je Monat, nicht auf den Spieler. Kein
+Vorzug mehr für Paare des Spielers; Hard prüft eingeführte Paare aller anderen Gesellschaften (Spieler und KI gleich,
+ab 6 Monaten, eigenes Drehkreuz ≤ 600 km) und eröffnet sie nur nach erwartetem Gewinn (`contestBusyPairs`,
+`src/model/rivalMonth.ts`, `planOpening`). Spieler gegen Hard ÷ gegen Normal 0,931 (`balance/E120-hard-ki.md`,
+Abschnitt 6). Tests grün, Lint ohne Fehler. Im Browser nicht geprüft.
+
+Stand: 30.11.2026 · Wunsch im Chat (kein Paket, E122): Angriff der Hard-KI realistischer. Aeromexico griff im zweiten
+Monat Berlin–Düsseldorf an. Neu: nur mit eigenem Drehkreuz höchstens 600 km von einem Ende des Paars
+(`RIVAL_CONTEST_MAX_HUB_KM`) und nur auf Strecken des Spielers ab 6 Monaten (`RIVAL_CONTEST_MIN_ROUTE_MONTHS`); der
+Vorzug × 3 nur noch für solche Paare (`src/model/rivalMonth.ts`, `planOpening`). Spieler gegen Hard ÷ gegen Normal
+jetzt 0,908 (E120: 0,585); ohne Nachbar-KI kein Angriff (`balance/E120-hard-ki.md`, Abschnitt 5). Tests grün, Lint
+ohne Fehler. Im Browser nicht geprüft.
 
 Stand: 30.11.2026 · Wünsche im Chat (kein Paket, E119–E121): (1) **„Simulate“** über „Next month“ schließt bis zu
 24 Monate am Stück ab (`src/lib/simulateMonths.ts`, `src/components/SimulateControl.tsx`); Fragen der Zwischenmonate
