@@ -131,6 +131,7 @@ Claude schlägt vor, der Mensch entscheidet.
 | E121 | 30.11.2026 | **Bis zu 24 KI (Wunsch im Chat):** Regler beim Spielstart 0–24 statt 0–12 (`MAX_AI_AIRLINES`); alte Spielstände werden beim Laden auf 0–24 begrenzt. | Wunsch des Spielers. Rechenzeit mit 24 Hard-KI etwa 2 s je Monat nach 4 Jahren (Skript); lange Spiele offen (O106). |
 | E122 | 30.11.2026 | **Angriff nur aus der Nähe und auf eingeführte Strecken (Wunsch im Chat, ändert E120):** Hard prüft ein Paar des Spielers nur, wenn eines ihrer Drehkreuze höchstens `RIVAL_ATTACK_MAX_HUB_KM` = 600 km von einem Ende entfernt ist (die Daten kennen kein Land), und nur Strecken des Spielers, die mindestens `RIVAL_ATTACK_MIN_ROUTE_MONTHS` = 6 Monate fliegen. `playerTargetWeight` gilt nur noch für solche Paare, nicht mehr für jedes Ziel am Spieler-Drehkreuz. | Im Spiel griff Aeromexico im zweiten Monat Berlin–Düsseldorf an. Angreifen soll, wem die Strecke naheliegt (z. B. Lufthansa ab FRA), und erst, wenn sich die Strecke als Markt gezeigt hat. Gemessen (`balance/E120-hard-ki.md`, Abschnitt 5): Spieler gegen Hard ÷ gegen Normal 0,908 (E120: 0,585); ohne KI-Drehkreuz nahe FRA kein Angriff. |
 | E123 | 30.11.2026 | **KI zielt auf Gewinn, nicht auf den Spieler (Wunsch im Chat, ändert E120/E122):** Kein Vorzug mehr für Paare des Spielers (`playerTargetWeight` entfällt). Aus dem Angriff wird Konkurrenz: Hard prüft eingeführte Paare **aller** anderen Gesellschaften (Spieler und KI gleich; `contestBusyPairs`, `RIVAL_CONTEST_PAIRS` = 4, `RIVAL_CONTEST_MAX_HUB_KM` = 600, `RIVAL_CONTEST_MIN_ROUTE_MONTHS` = 6) und eröffnet sie wie jede Strecke nur nach erwartetem Gewinn. Startmittel und Typwahl unter bezahlbaren Typen (E120) bleiben. | „Die KI soll als Hauptfokus Einkommen pro Monat haben und nicht den Spieler angreifen oder viel Geld auf dem Konto. Wenn es sinnvoll ist, in Konkurrenz zu treten, soll sie das tun (mit mir und anderen KI).“ Gemessen: Spieler gegen Hard ÷ gegen Normal 0,931 (`balance/E120-hard-ki.md`, Abschnitt 6). |
+| E124 | 30.11.2026 | **Hard-KI messen (O106 = A):** Spieltest-Matrix mit Spieler und KI auf Hard, Langlauf B7.8 und Rechenzeit mit 24 Hard-KI gemessen (`balance/O106-bericht.md`). Kein Code geändert; Kosten-Faktor (E87/E112) und Band (E106) bis zur Antwort auf O107 unverändert. | 1995 Hard ÷ Easy 28–40 % (D4 38–45 %), 1970 38 %, 2025 50–60 %; Langlauf 21 ok, B7.8 Easy < Normal < Hard; 24 Hard-KI nach 12 Jahren etwa 15 s je Monat → O107, O108. |
 
 ### Bauregeln R1–R16 (bestätigt mit E12)
 
@@ -255,7 +256,7 @@ jederzeit ändern. Sie ändern keine Spielregel.
 ## Offen
 
 O1–O49 sind entschieden (Block A → E4–E12, Block B → E13–E26, Block C → E27–E35, Block D → E36–E52);
-O50 → E53, O51 → E54, O52 → E55, O53 → E56, O54 → E57, O55 → E58, O56 → E59, O57 → E60 → E63 (neu entschieden 19.11.2026), O58 → E61, O59 → E62, O61 → E64, O62 → E65, O64 → E66, O60 → E67, O63 → E68, O65 → E69, O66 → E70, O67 → E71, O68 → E72, O69 → E73, O70 → E74, O71 → E76, O72 → E77, O73 → E78, O74 → E79, O75 → E80, O76 → E81, O77 → E82, O78 → E83, O79 → E84, O80 → E85, O81–O90 → E87–E96, O91 → E97, O92–O94 → E98–E100, O95–O98 → E101–E104, O99 → E105, O100 → E106, O101 → E108, O102 → E109, O103 → E110, O104 → E111, O105 → E112.
+O50 → E53, O51 → E54, O52 → E55, O53 → E56, O54 → E57, O55 → E58, O56 → E59, O57 → E60 → E63 (neu entschieden 19.11.2026), O58 → E61, O59 → E62, O61 → E64, O62 → E65, O64 → E66, O60 → E67, O63 → E68, O65 → E69, O66 → E70, O67 → E71, O68 → E72, O69 → E73, O70 → E74, O71 → E76, O72 → E77, O73 → E78, O74 → E79, O75 → E80, O76 → E81, O77 → E82, O78 → E83, O79 → E84, O80 → E85, O81–O90 → E87–E96, O91 → E97, O92–O94 → E98–E100, O95–O98 → E101–E104, O99 → E105, O100 → E106, O101 → E108, O102 → E109, O103 → E110, O104 → E111, O105 → E112, O106 → E124.
 Am 19.11.2026 erneut abgefragt: O54, O55, O56, O58, O59 bestätigt (E57, E58, E59, E61, E62 unverändert).
 
 O60, O63, O64 am 19.11.2026 entschieden (E66–E68); Umsetzung in Paket 3.9d.
@@ -362,7 +363,14 @@ O106 aus dem Wunsch „Hard-KI“ (`balance/E120-hard-ki.md`, Abschnitt 4), gest
 
 | Nr. | Frage | Wege | Antwort |
 |---|---|---|---|
-| O106 | Nach E120, E122 und E123 bringt der Spieler (Normal) gegen Hard-KI im Mittel 93 % seines Ergebnisses gegen Normal-KI (mit Nachbar-KI 75–99 %, ohne 100 %; nach E120 allein 58 %). Nicht gemessen: Spieltest-Matrix mit Spieler **und** KI auf Hard gegen das Band aus E106 (Hard etwa 30–50 % von Easy), Langlauf B7.8, Rechenzeit mit 24 Hard-KI in langen Spielen. | A (Empfehlung): Spieltest-Matrix und Langlauf als nächstes Paket messen; liegt Hard unter dem Band, Kosten-Faktor Hard (E87/E112) kleiner oder Band neu fassen. B: so lassen, Hard soll schwer sein. C: Konkurrenz weiter oder enger stellen (`RIVAL_CONTEST_MAX_HUB_KM`, `RIVAL_CONTEST_PAIRS`). | |
+| O106 | Nach E120, E122 und E123 bringt der Spieler (Normal) gegen Hard-KI im Mittel 93 % seines Ergebnisses gegen Normal-KI (mit Nachbar-KI 75–99 %, ohne 100 %; nach E120 allein 58 %). Nicht gemessen: Spieltest-Matrix mit Spieler **und** KI auf Hard gegen das Band aus E106 (Hard etwa 30–50 % von Easy), Langlauf B7.8, Rechenzeit mit 24 Hard-KI in langen Spielen. | A (Empfehlung): Spieltest-Matrix und Langlauf als nächstes Paket messen; liegt Hard unter dem Band, Kosten-Faktor Hard (E87/E112) kleiner oder Band neu fassen. B: so lassen, Hard soll schwer sein. C: Konkurrenz weiter oder enger stellen (`RIVAL_CONTEST_MAX_HUB_KM`, `RIVAL_CONTEST_PAIRS`). | A → E124 (gemessen, → O107, O108) |
+
+O107 und O108 aus der Messung zu O106 (`balance/O106-bericht.md`, Abschnitt 4; Funde 91, 93), gestellt am 30.11.2026.
+
+| Nr. | Frage | Wege | Antwort |
+|---|---|---|---|
+| O107 | Mit der Hard-KI (E120–E123) bringt Hard 1995 (FRA) nur 28–40 % des Easy-Ergebnisses guter Strategien (optimierer 31 %, vorsichtig-pack 28 %; D4 mit alter KI 38–45 %). Firmenwert 40–53 %. 1970 (38 %) und 2025 (50–60 %) im Band. Keine Pleite, alle guten Strategien im Plus. | A (Empfehlung): Band aus E106 neu fassen: Hard etwa 25–50 % von Easy (die Hard-KI ist gewollt ein echter Gegner). B: Kosten-Faktor Hard ab 1985 1,1 → 1,05 (hebt 1995 um etwa 6–7 Prozentpunkte, 2025 luxus dann über 60 %). C: Konkurrenz enger (`RIVAL_CONTEST_MAX_HUB_KM` 400 oder `RIVAL_CONTEST_PAIRS` 2). | |
+| O108 | PLATZHALTER_O108_ZEILE | | |
 
 Kurzform der Verweise: **1.2 W4** = `bestand/2-nachfrage.md`, Abschnitt W4.
 
