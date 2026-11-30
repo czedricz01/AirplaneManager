@@ -144,6 +144,7 @@ Claude schlägt vor, der Mensch entscheidet.
 | E134 | 30.11.2026 | **O111 = A (im Chat):** Koordinaten von Kuwait (KWI) korrigieren; Abstandsgrenze im Daten-Skript auf etwa 5 km. Umsetzung in einem eigenen Paket. | Antwort im Chat auf die Empfehlung A der Frage O111. |
 | E135 | 30.11.2026 | **O112 = A (im Chat):** Paket „Bedienung“: Hinweis „Closing month…“, Abflug bei einem Drehkreuz vorwählen, Hub-Suche, kurze Erklärtexte (Inhalt prüft ein Mensch), Bildschirmleser-Namen. Umsetzung in einem eigenen Paket. | Antwort im Chat auf die Empfehlung A der Frage O112. |
 | E136 | 30.11.2026 | **O113 = A (im Chat):** `supabase/schema.sql` anpassen (Trigger `before insert or update`, `(select auth.uid())` in den Regeln); ein Mensch führt das SQL im Supabase-SQL-Editor aus und schaltet den Passwort-Schutz ein. Umsetzung in einem eigenen Paket. | Antwort im Chat auf die Empfehlung A der Frage O113. |
+| E137 | 30.11.2026 | **Preis-Analyse (Zusatz, im Chat):** Der Preis-Regler reicht nur noch von `lo` bis `hi` einer Spanne, die den besten Preis nie in der Mitte enthält; Prognose bleibt genau, „Set best fares“ entfällt, letzte Stufe 5 % breit, 5 Stufen für alle Klassen, Marken Marktpreis/Break-even bleiben. Umsetzung in einem eigenen Paket. Details: `docs/konzepte/preis-analyse.md`. | Antworten des Menschen im Chat auf die Fragen des Konzepts. |
 
 ### Bauregeln R1–R16 (bestätigt mit E12)
 

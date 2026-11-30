@@ -1,6 +1,6 @@
 # Konzept: Preis-Analyse statt "Best fare"-Punkt
 
-Stand: 30.11.2026 · Status: **Konzept, nichts umgesetzt.** Offene Fragen siehe Abschnitt 6.
+Stand: 30.11.2026 · Status: **Konzept entschieden (30.11.2026, E137), nichts umgesetzt.** Entscheidungen siehe Abschnitt 6.
 
 ## 1. Ausgangslage (Ist-Zustand im Code)
 
@@ -55,21 +55,21 @@ das vorige (`requires`) und erscheint ab einem höheren Rang (`rank`). Neues Fel
 Maximum über alle fertigen Projekte). Preis und Dauer wie bei den übrigen Bonus-Projekten
 (`RESEARCH_BONUS_PRICE_BASE_1960`, `src/model/constants.ts:1429`).
 
-**Anzeige.** Der Regler zeigt statt der Marke `best` einen farbigen **Bereich** (`lo`–`hi`). Darunter der Text „Best fare is
-somewhere in this range. Upgrade Market Analysis to narrow it.“ (Oberflächentext Englisch).
+**Anzeige und Wahl.** Der Preis-Regler reicht **nur von `lo` bis `hi`**: Der Spieler wählt den Preis aus der Spanne, außerhalb
+ist nichts einstellbar. Je höher die Stufe, desto weniger Auswahl, desto näher liegt jeder wählbare Preis am besten Preis.
+Die Marke `best` und der Knopf „Set best fares“ entfallen. Text unter dem Regler: „Best fare is somewhere in this range.
+Upgrade Market Analysis to narrow it.“ (Oberflächentext Englisch). Neue Strecken starten mit einem Preis innerhalb der
+Spanne (nicht mehr auf dem Marktpreis, falls dieser außerhalb liegt).
 
 **Nicht betroffen.** KI-Gesellschaften rechnen weiter mit dem genauen besten Preis (`src/model/rivalMonth.ts`); das
 Spiel-Modell selbst ändert sich nicht, nur die Anzeige.
 
-## 4. Größte Schwachstelle: der Regler zeigt den Gewinn sofort
+## 4. Entschieden: Gewinn-Prognose bleibt genau
 
-Das „Financial Summary“ links im Planer (`RoutePlannerView.tsx:3283`) zeigt für den eingestellten Preis die Prognose. Wer den
-Regler durch die Spanne zieht, findet das Maximum selbst – die Spanne wäre dann nur ein Hinweis, kein Rätsel. Dagegen gibt
-es drei Wege (siehe Frage 1):
-
-- **A** Prognose bleibt. Die Spanne ist eine Abkürzung; die Stufen sparen Klicks, nicht Wissen.
-- **B** Prognose zeigt Gewinn nur grob (Stufe 0: Vorzeichen und Größenordnung, höhere Stufen genauer).
-- **C** Prognose bleibt genau, aber ein Preis außerhalb der Spanne zeigt keine Prognose.
+Das „Financial Summary“ (`RoutePlannerView.tsx:3283`) zeigt weiter für jeden eingestellten Preis den Gewinn. Wer den Regler in
+der Spanne durchzieht, findet das Optimum also trotzdem. Das ist gewollt: Die Spanne begrenzt, **wie weit man danebenliegen
+kann**; auf hohen Stufen ist jeder wählbare Preis fast optimal. Die Stufen sparen damit Probieren und Verlust, kein Wissen.
+Folge für das Balance-Skript: Die Anfangsbreite (ω₀) darf nicht so klein sein, dass Stufe 0 schon fast optimal ist.
 
 ## 5. Umsetzung (falls beschlossen, grob)
 
@@ -77,14 +77,20 @@ es drei Wege (siehe Frage 1):
    (`src/lib/research.ts`).
 2. Reine Funktion `priceRange(best, stage, seed, routeId, class)` (neu, mit Tests: eingeschlossen, nie Mitte, geschachtelt,
    stabil).
-3. Planer: Marke `best` durch Bereich ersetzen; „Set best fares“ je nach Frage 2.
+3. Planer: Regler auf `lo`–`hi` begrenzen, Marke `best` und Knopf „Set best fares“ entfernen, Startpreis neuer Strecken in
+   die Spanne legen (`src/components/RoutePlannerView.tsx:1027`, `:3247`, `:3368`, `:3462`).
 4. Balance-Skript: Verlust bei Mitte-Wahl je Stufe messen; Streuung von *ω* danach einstellen.
 5. Tests: `npm test`, `npm run lint`.
 
-## 6. Offene Fragen
+## 6. Entscheidungen (Chat vom 30.11.2026, E137)
 
-1. **Prognose (Abschnitt 4):** A, B oder C?
-2. **Knopf „Set best fares“:** ganz entfernen, erst auf Stufe 5 freischalten, oder auf der Mitte der Spanne belassen?
-3. **„5 %-Rahmen“:** 5 % **Gesamtbreite** (±2,5 %) oder ±5 % (10 % breit)?
-4. **Stufen:** 5 Stufen wie im Beispiel, oder weniger/mehr? Gilt die Stufe für alle Klassen gleich, oder gibt es je Kabinenklasse eine eigene Kette?
-5. **Weitere Marken** (Marktpreis, Break-even) behalten? Sie verraten *B* teilweise (Marktpreis × SAT-Faktor).
+| Frage | Entscheidung |
+|---|---|
+| Wahl des Preises | **Nur innerhalb der Spanne** (Regler begrenzt auf `lo`–`hi`). |
+| Gewinn-Prognose | **Bleibt genau** (Abschnitt 4). |
+| Knopf „Set best fares“ | **Entfernen.** |
+| Breite auf der letzten Stufe | **5 % gesamt** (≈ ±2,5 %). |
+| Stufen | **5**, gilt für alle Kabinenklassen gleich. |
+| Marken Marktpreis und Break-even | **Bleiben.** |
+
+Noch offen (Balance, kein Entscheid nötig): genaue Werte von ω je Stufe, Ränge und Preise der Projekte `mkt-1…5`.
