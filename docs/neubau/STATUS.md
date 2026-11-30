@@ -13,12 +13,18 @@
 | (7) | Test-Strategien weiter verbessern (Fund 95, 96) | verworfen (E128) |
 
 | (Z7) | Spielstand packen (O109 = A, E132): gzip und IndexedDB für die Kopie im Browser | erledigt (`balance/Z7-spielstand-packen.md`) |
+| (Z12) | Gewinnabgabe je Schwierigkeit (E137) und Zweitstrecken der KI (E138), Wunsch im Chat | erledigt (`balance/Z12-gewinnabgabe-zweitstrecken.md`); offen O114, O115 |
 | (Z8) | Kopie „(other device)“ beim gleichzeitigen Speichern (O110 = A, E133) | **als Nächstes** |
 | (Z9) | Kuwait-Koordinaten (O111 = A, E134) | offen |
 | (Z10) | Paket „Bedienung“ (O112 = A, E135) | offen |
 | (Z11) | Supabase-SQL (O113 = A, E136): Claude liefert `supabase/schema.sql`, ein Mensch führt es aus | offen |
 
 Nächstes Paket: Z8 (O110, Kopie „(other device)“). Danach Z9, Z10, Z11.
+
+Stand: 30.11.2026 · **Paket Z12 erledigt** (Wunsch im Chat, E137, E138): Spieler zahlt ab freier Marge (Easy 15 /
+Normal 10 / Hard 5 %) eine steigende Gewinnabgabe; KI-Flugzeuge mit freier Zeit fliegen Zweitstrecken (Normal 1, Hard 2
+je Monat). Spieltest Hard 4 J.: Spieler-Ergebnis etwa halbiert, KI-Gewinn +20–50 %, Rechenzeit +13–30 %. Befund:
+Der Spielstand „HARTT“ lief gegen **Normal-KI**. Offen: O114 (Hard-Band neu messen), O115 (Modernisierung, klein).
 
 Stand: 30.11.2026 · O109–O113 = A im Chat entschieden (E132–E136) und **Paket Z7 erledigt** (O109, E132,
 `balance/Z7-spielstand-packen.md`): Die Kopie im Browser wird gzip-gepackt in IndexedDB abgelegt (`src/lib/localPayloads.ts`),
