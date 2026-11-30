@@ -1,13 +1,21 @@
 # Status
 
-**Kern des Neubaus ohne offene Frage; keine Frage offen.** Mögliche nächste Pakete (nicht Kern des Neubaus):
-(2) Spieltest im Browser durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5, der Hard-KI, der kürzeren
-Rechenzeit und T1). (3) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben beim Erzeugen
-erhalten). (4) Spielstände in der Cloud testen. (5) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR;
-Fund 80). (6) Rechenzeit im Browser mit 24 Hard-KI in einem langen Spiel messen (R1 nur im Skript gemessen).
-(7) Test-Strategien weiter verbessern (Fund 95, 96): „standard“ mit mehr Reserve, „vorsichtig“ mit mehr als 8 Zielen.
+**Kern des Neubaus ohne offene Frage; keine Frage offen.** Zusatzpakete (nicht Kern des Neubaus), Auswahl im Chat
+vom 30.11.2026 (E128):
 
-Nächstes Paket: (3) Deutsche Ortsnamen. (2) braucht einen Menschen am Browser und geht jederzeit nebenher.
+| Nr. | Paket | Status |
+|---|---|---|
+| (5) | Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR; Fund 80 in `balance/D1-stadtwerte.md`) | **als Nächstes** |
+| (4) | Spielstände in der Cloud testen (Speichern und Laden) | offen |
+| (2) | Spieltest im Browser durch einen Menschen (Fund 76; mit den Werten aus D1–D5, der Hard-KI, R1 und T1) | offen, braucht einen Menschen, geht jederzeit nebenher |
+| (6) | Rechenzeit im Browser mit 24 Hard-KI in einem langen Spiel messen (R1 nur im Skript gemessen); zusammen mit (2) | offen, braucht einen Menschen |
+| (3) | Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55) | verworfen (E128) |
+| (7) | Test-Strategien weiter verbessern (Fund 95, 96 in `balance/T1-typwahl.md`) | verworfen (E128) |
+
+Nächstes Paket: (5) Doppelte Flughäfen streichen. Danach (4). (2) und (6) brauchen einen Menschen am Browser.
+
+Stand: 30.11.2026 · Auswahl der Zusatzpakete im Chat (E128): (2), (4), (5), (6) machen, (3) und (7) verworfen. Kein
+Code geändert.
 
 Stand: 30.11.2026 · **Paket T1 erledigt** (`balance/T1-typwahl.md`, Funde 95–97, E127): Test-Strategien wählen den
 Typ passend zum Ziel (`fit` in `src/balance/playtest.ts`: je Größenklasse ein bezahlbarer Typ, Wahl nach Rendite =
@@ -969,3 +977,4 @@ erfassen. Kein Code ändern. Ergebnis nach `bestand/VORLAGE.md`.
 | 27.11.2026 | D3 | Langlauf nach F89 / D1 / D2 (`balance/D3-bericht.md`, Funde 83–86): F89 wie 5.4g; nach D2 19 ok · 2 Abweichung · 33 Info (B7.1 Flag 2,54, B7.10 Marge 26 %) → O103, O104 |
 | 28.11.2026 | D4 | O102 = B, O103 = B, O104 = A (E109–E111): Wachstum 1,3, `DEMAND_SCALE` 9,5, Flag-Kaufneigung 0,5, Band B7.10 bis 30 %; Langlauf 21 ok · 0 Abweichung · 33 Info; 1970 Hard 23–28 % von Easy (`balance/D4-bericht.md`, Funde 87–89) → O105 |
 | 30.11.2026 | O107, O108, R1 | O107 = A (E125: Hard-Band 25–50 %), O108 = A (E126); Paket R1: KI-Planung etwa 6-mal schneller bei gleichem Ergebnis (1972 1,7 statt 10,9 s je Monat, bis 1989 ≤ 2,3 s; `balance/R1-rechenzeit.md`, Fund 94) |
+| 30.11.2026 | Auswahl | Zusatzpakete im Chat ausgewählt (E128): (2), (4), (5), (6) machen, (3) deutsche Ortsnamen und (7) Test-Strategien verworfen; nächstes Paket (5) |
