@@ -82,7 +82,7 @@ export interface Strategy {
    * (`aircraftShare`, 5.9). Paket 5.4f (E98). */
   readonly pack?: boolean;
   /** Typ passend zum Ziel (Paket T1, Fund 76/79): beim Kauf je Größenklasse (`FIT_SEAT_BANDS`) den ersten bezahlbaren
-   * Typ nach `plane` prüfen und je Ziel den mit der höchsten Prognose nehmen; die Größen-Grenze von `mid`/`narrow` entfällt.
+   * Typ nach `plane` prüfen und den mit der höchsten Rendite (Prognose ÷ Kosten) nehmen; die Größen-Grenze von `mid`/`narrow` entfällt.
    * Ziele wie bei `pick`. Freie und gepackte Flugzeuge behalten ihren Typ. */
   readonly fit?: boolean;
 }
@@ -695,8 +695,10 @@ function openRoute(
     return best;
   };
 
-  // Je Typ die beste Strecke; dann `popular`: beliebtestes Ziel, bei Gleichstand höhere Prognose; sonst höchste Prognose.
-  const score = (o: Option) => (Number.isFinite(o.forecast) ? o.forecast : -Infinity);
+  // Je Typ die beste Strecke; dann `popular`: beliebtestes Ziel, bei Gleichstand höhere Rendite; sonst höchste Rendite.
+  // Rendite = Prognose je Woche ÷ Kosten (Flugzeug, Slots, Verwaltung): Ein Spieler mit knapper Kasse vergleicht Typen
+  // nach dem Gewinn je eingesetztem Dollar (Paket T1; nach der Prognose allein kauft er teure Jets und wächst langsamer).
+  const score = (o: Option) => (Number.isFinite(o.forecast) ? o.forecast / Math.max(1, o.cost) : -Infinity);
   let best: Option | undefined;
   for (const t of tryTypes) {
     const o = evaluate(t);
