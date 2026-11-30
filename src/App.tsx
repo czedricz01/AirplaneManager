@@ -126,6 +126,7 @@ import {
 } from "./lib/gameState";
 import { capMessages, nextMessageId, reserveMessageIds, createWelcomeMessage } from "./lib/messages";
 import { SaveLoadOverlay } from "./components/SaveLoadOverlay";
+import { buildSaveExport, downloadTextFile } from "./lib/saveExport";
 import { Button } from "./components/ui/Button";
 import { useStableCallback } from "./lib/useStableCallback";
 import { logError, logWarn, setDiagnosticsSummaryProvider, getDiagnostics, getLogEntries } from "./lib/debugLog";
@@ -1644,6 +1645,22 @@ export default function App() {
     const cloudOk = await deleteSaveSlot(userId, id);
     if (!cloudOk) {
       setAppAlert('The savegame was deleted in this browser, but not in your account: the server could not be reached. It will be listed again until it is deleted while online.');
+    }
+  };
+
+  /** Downloads one savegame as a JSON file (for analysis outside the game). */
+  const exportSave = async (id: string) => {
+    try {
+      const payload = await readSave(userId, id);
+      if (!payload) {
+        setAppAlert('Save file missing!');
+        return;
+      }
+      const name = saves.find(s => s.id === id)?.name ?? 'savegame';
+      downloadTextFile(buildSaveExport(name, payload));
+    } catch (e) {
+      logError('saves', `Exporting save ${id} failed`, e);
+      setAppAlert('This savegame could not be exported.');
     }
   };
 
@@ -3168,6 +3185,7 @@ export default function App() {
             saves={saves}
             onSave={handleSaveGame}
             onDelete={deleteSave}
+            onExport={exportSave}
             onClose={() => setShowSaveMenu(false)}
           />
         )}
@@ -3177,6 +3195,7 @@ export default function App() {
             saves={saves}
             onLoad={handleLoadGame}
             onDelete={deleteSave}
+            onExport={exportSave}
             onClose={() => setShowLoadMenu(false)}
           />
         )}
