@@ -1,4 +1,6 @@
-# Hard-KI stärker (Wunsch im Chat, 30.11.2026; E120, E121)
+# Hard-KI stärker (Wunsch im Chat, 30.11.2026; E120–E123)
+
+Gültiger Stand: Abschnitt 6 (E123). Abschnitte 2–5 beschreiben die Zwischenstände.
 
 Wunsch: „Die Hard KI ist zu schlecht.“ Nach der ersten Messung (Frage im Chat) gewählt: **beides** – Hard greift die
 Märkte des Spielers an und hat mehr Startmittel. Nachtrag im Chat: Die KI gründet **nicht** am Drehkreuz des Spielers,
@@ -80,3 +82,46 @@ Rechenzeit im Skript (3 Prozesse gleichzeitig, Monat nach 4 Jahren): 6 Hard-KI 0
   („Hard etwa 30–50 % von Easy“). Gegen die neue KI liegt Hard vermutlich darunter.
 - Langlauf B7.8 (Hard nur gegen Hard) mit den neuen Werten.
 - Rechenzeit mit 24 Hard-KI nach 20 und mehr Jahren im Browser.
+
+## 5. Nachtrag E122: Angriff nur aus der Nähe (30.11.2026)
+
+Im Spiel griff Aeromexico im zweiten Monat Berlin–Düsseldorf an. Neu: Ein Paar des Spielers prüft Hard nur, wenn ein
+eigenes Drehkreuz höchstens `RIVAL_ATTACK_MAX_HUB_KM` = 600 km von einem Ende liegt, und nur Strecken des Spielers ab
+`RIVAL_ATTACK_MIN_ROUTE_MONTHS` = 6 Monaten. Der Vorzug × 3 gilt nur noch für diese Paare (nicht mehr für jedes Ziel am
+Spieler-Drehkreuz).
+
+Gleiche 12 Spiele gegen Hard-KI (gegen Normal-KI unverändert):
+
+| Strategie | Start 1 | Start 2 | Start 3 |
+|---|---|---|---|
+| luxus | 0,84 | 1,00 | 0,88 |
+| optimierer | 0,84 | 1,00 | 0,86 |
+| standard | 1,00 | 1,00 | 0,99 |
+| vorsichtig | 0,68 | 1,00 | 0,80 |
+
+Mittel 0,908, Median 0,937. Mit Startwert 2 liegt kein KI-Drehkreuz nahe FRA: kein Angriff. Gemeinsame Paare 0–16.
+Keine Pleite. Mit mehr KI (bis 24) steigt die Zahl der Nachbarn.
+
+## 6. Nachtrag E123: Gewinn statt Angriff (30.11.2026)
+
+Wunsch: Die KI soll auf Einkommen je Monat zielen, nicht auf den Spieler und nicht auf viel Geld in der Kasse;
+Konkurrenz nur, wo sie sich rechnet, gegen den Spieler und andere KI gleich. Neu:
+
+- `playerTargetWeight` entfällt (kein Vorzug für Paare des Spielers).
+- `attackPlayerRoutes` wird `contestBusyPairs`: Hard prüft eingeführte Paare **aller** anderen Gesellschaften
+  (ab 6 Monaten, eigenes Drehkreuz ≤ 600 km von einem Ende, die 4 mit den meisten Abflügen) und eröffnet sie wie jede
+  Strecke nur nach erwartetem Gewinn (7.9).
+- Bleibt aus E120: Startkasse 160 Mio. $, Startflotte 5, Typwahl unter bezahlbaren Typen (investiert die Kasse,
+  statt sie über der Dividenden-Grenze auszuschütten).
+
+Gleiche 12 Spiele gegen Hard-KI:
+
+| Strategie | Start 1 | Start 2 | Start 3 |
+|---|---|---|---|
+| luxus | 0,90 | 1,00 | 0,90 |
+| optimierer | 0,87 | 1,00 | 0,92 |
+| standard | 0,99 | 1,00 | 0,97 |
+| vorsichtig | 0,75 | 1,00 | 0,87 |
+
+Mittel 0,931, Median 0,948. Gemeinsame Paare mit dem Spieler 0–16. KI-Flugzeuge 93–215 (Normal-KI: 21–58).
+Keine Pleite.

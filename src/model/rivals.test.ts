@@ -165,8 +165,7 @@ describe('Abschnitt 7.3 KI-Stärke', () => {
       assert.ok(strong.actionsPerMonth >= weak.actionsPerMonth);
       assert.ok(strong.openWithoutProfitChance <= weak.openWithoutProfitChance);
       assert.ok(Number(strong.buyAffordableType) >= Number(weak.buyAffordableType));
-      assert.ok(strong.playerTargetWeight >= weak.playerTargetWeight && weak.playerTargetWeight >= 1);
-      assert.ok(Number(strong.attackPlayerRoutes) >= Number(weak.attackPlayerRoutes));
+      assert.ok(Number(strong.contestBusyPairs) >= Number(weak.contestBusyPairs));
     }
   });
 

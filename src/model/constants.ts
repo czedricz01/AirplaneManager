@@ -1769,16 +1769,13 @@ export interface RivalStrengthDef {
    */
   readonly buyAffordableType: boolean;
   /**
-   * Gewicht von Zielen am Spieler (E120): Paare, die der Spieler fliegt, und Drehkreuze des Spielers zählen in der
-   * Vorauswahl (7.9) und als Ort eines neuen Drehkreuzes (7.13) so viel mal mehr; 1 = kein Unterschied.
+   * Konkurrenz auf eingeführten Paaren (E120, E123): Bei der Planung prüft die KI zusätzlich bis zu `RIVAL_CONTEST_PAIRS`
+   * Paare, die andere Gesellschaften (Spieler und KI gleich) seit `RIVAL_CONTEST_MIN_ROUTE_MONTHS` fliegen, auch wenn
+   * keines der beiden Enden ihr Drehkreuz ist, aber nur mit einem eigenen Drehkreuz höchstens `RIVAL_CONTEST_MAX_HUB_KM`
+   * von einem Ende. Eröffnet wird wie jede Strecke nur nach erwartetem Gewinn (7.9); einen Vorzug für den Spieler gibt
+   * es nicht. Die KI gründet nie am Drehkreuz des Spielers (7.7). 7.9.
    */
-  readonly playerTargetWeight: number;
-  /**
-   * Angriff auf Strecken des Spielers (E120): Bei der Planung prüft die KI zusätzlich bis zu `RIVAL_ATTACK_PAIRS` Paare,
-   * die der Spieler fliegt, auch wenn keines der beiden Enden ihr Drehkreuz ist. Eröffnet wird wie sonst nur mit
-   * erwartetem Gewinn (7.9). Die KI gründet nie am Drehkreuz des Spielers (7.7). 7.9.
-   */
-  readonly attackPlayerRoutes: boolean;
+  readonly contestBusyPairs: boolean;
 }
 
 /** KI-Stärken (früher `src/lib/aiSimulation.ts`, entfernt in 5.2b). Startwerte (3.9). SPEZIFIKATION 7.3. */
@@ -1793,8 +1790,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     actionsPerMonth: 1,
     openWithoutProfitChance: 0.5,
     buyAffordableType: false,
-    playerTargetWeight: 1,
-    attackPlayerRoutes: false,
+    contestBusyPairs: false,
   },
   normal: {
     startCash1960: 80_000_000,
@@ -1806,8 +1802,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     actionsPerMonth: 1,
     openWithoutProfitChance: 0,
     buyAffordableType: false,
-    playerTargetWeight: 1,
-    attackPlayerRoutes: false,
+    contestBusyPairs: false,
   },
   hard: {
     startCash1960: 160_000_000,
@@ -1819,16 +1814,28 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     actionsPerMonth: 2,
     openWithoutProfitChance: 0,
     buyAffordableType: true,
-    playerTargetWeight: 3,
-    attackPlayerRoutes: true,
+    contestBusyPairs: true,
   },
 };
 
 /** Höchste Zahl der KI, die beim Spielstart gewählt werden kann (Wunsch im Chat 30.11.2026, E121; vorher 12). SPEZIFIKATION 7.7. */
 export const MAX_AI_AIRLINES = 24;
 
-/** So viele Paare des Spielers prüft eine angreifende KI je Planung höchstens (die mit den meisten Abflügen, E120). SPEZIFIKATION 7.9. */
-export const RIVAL_ATTACK_PAIRS = 4;
+/**
+ * Konkurrenz nur aus der Nähe (Wunsch im Chat 30.11.2026, E122): Ein fremdes Paar prüft die KI nur, wenn eines ihrer
+ * Drehkreuze höchstens so weit (km, Großkreis) von einem Ende entfernt ist. Ein Land kennen die Daten nicht; 600 km
+ * fassen etwa ein Land wie Deutschland. SPEZIFIKATION 7.9.
+ */
+export const RIVAL_CONTEST_MAX_HUB_KM = 600;
+
+/**
+ * Geprüft werden nur fremde Strecken, die mindestens so viele Monate fliegen (E122): Erst eine eingeführte Strecke zeigt,
+ * dass sich der Markt lohnt. SPEZIFIKATION 7.9.
+ */
+export const RIVAL_CONTEST_MIN_ROUTE_MONTHS = 6;
+
+/** So viele fremde Paare prüft die KI je Planung höchstens (die mit den meisten Abflügen, E120). SPEZIFIKATION 7.9. */
+export const RIVAL_CONTEST_PAIRS = 4;
 
 /** Zur Vorauswahl der besten Ziele kommen so viele zufällige (Alt-Code: `:503-521`). SPEZIFIKATION 7.9. */
 export const RIVAL_RANDOM_TARGETS = 2;

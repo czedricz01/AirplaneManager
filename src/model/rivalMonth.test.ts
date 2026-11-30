@@ -27,7 +27,6 @@ import {
   RIVAL_SLOT_SHARE_HUB,
   RIVAL_SLOT_SHARE_OTHER,
   RIVAL_SUBSIDY_ENABLED,
-  RIVAL_STRENGTH,
   RIVAL_STRENGTHS,
   TAKEOVER_MIN_PRICE_1960,
   type DeskType,
@@ -234,13 +233,6 @@ describe('Abschnitt 7.9 Planung einer Strecke', () => {
     const long = target({ km: 4000 });
     const short = target({ km: 3000 });
     near(preselectScore(long, lcc) / preselectScore(short, lcc), 0.4);
-  });
-
-  it('7.9 (E120): Paare und Drehkreuze des Spielers zählen bei Hard × playerTargetWeight, sonst gleich', () => {
-    const plain = preselectScore(target(), ctx);
-    near(preselectScore(target({ playerTarget: true }), ctx), plain);
-    const hard = { ...ctx, strength: 'hard' as const };
-    near(preselectScore(target({ playerTarget: true }), hard), RIVAL_STRENGTH.hard.playerTargetWeight * preselectScore(target(), hard));
   });
 
   it('7.9 (E66): Drehkreuz einer anderen KI zählt × 2, ihre Abflüge teilen nicht', () => {
