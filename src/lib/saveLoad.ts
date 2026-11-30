@@ -49,7 +49,7 @@ import {
  */
 
 /** Written into every new save. Raise it whenever the shape changes; older saves are then deleted on load. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /** Thrown for a save written by an older version of the game. */
 export class OutdatedSaveError extends Error {

@@ -994,6 +994,9 @@ ferne Metropolen, für die ihr Flugzeug nicht passt. Schwäche der Test-Strategi
 Basel-Mulhouse dreimal (EAP, BSL, MLH), Verona zweimal (VRN, VVR). Verkehr verteilt (EAP 50 %, BSL 30 %, MLH 20 %;
 VVR klein). Streichen der Doppel ändert Spielstände.
 
+**Erledigt 30.11.2026 (E129):** Nur noch BSL (Verkehr zusammen) und VRN; `SAVE_VERSION` 10. Balance-Skript unverändert
+16 ok · 0 Abweichung · 25 Info.
+
 ### Fund 81: Städte mit mehreren Spiel-Flughäfen → Info
 
 New York (JFK/EWR/LGA), London (LHR/STN/LTN/LCY/SEN), Tokio, Shanghai, Peking, Mailand, Washington, Dubai,

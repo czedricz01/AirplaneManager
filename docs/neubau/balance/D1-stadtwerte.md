@@ -224,7 +224,8 @@ Hard / Easy mit 6,0: 1995 optimierer 35 %, luxus 44 %, vorsichtig 45 %; 2025 opt
   Modellfehler.
 - **Fund 80 – Doppelte Flughäfen in den Daten.** Basel-Mulhouse steht dreimal im Spiel (EAP, BSL, MLH), Verona
   zweimal (VRN, VVR – kein echter Code). Hier ist der Verkehr auf die Einträge verteilt (EAP 50 %, BSL 30 %, MLH 20 %;
-  VVR klein gehalten). Besser wäre, die Doppel zu streichen (eigene Aufgabe, ändert Spielstände).
+  VVR klein gehalten). Besser wäre, die Doppel zu streichen (eigene Aufgabe, ändert Spielstände). **Erledigt 30.11.2026 (E129):** nur noch BSL
+  (9,1 / 8,9 Mio.) und VRN.
 - **Fund 81 – New York und andere Städte mit mehreren Spiel-Flughäfen** (JFK/EWR/LGA, Washington IAD/DCA/BWI,
   Mailand MXP/LIN/BGY, Tokio HND/NRT, Shanghai PVG/SHA, Peking PEK/PKX, Dubai DXB/DWC, Istanbul IST/SAW, London
   LHR/STN/LTN/LCY/SEN): Jeder Flughafen hat nur seinen eigenen Verkehr; die Stadt ist auf mehrere Märkte verteilt.
