@@ -63,6 +63,13 @@ export const supabase: SupabaseClient | null = isCloudConfigured
         persistSession: true,
         autoRefreshToken: true,
       },
+      // supabase-js waits for an answer forever by default. On a connection
+      // that stalls (captive portal, a train tunnel) saving, loading and the
+      // save list then hung with no message. After this long a request is
+      // aborted and comes back as an error, which the savegame code treats as
+      // offline: the save stays in this browser and goes up later. Generous,
+      // because a long game is several megabytes (Z4).
+      db: { timeout: 60_000 },
     })
   : null;
 
