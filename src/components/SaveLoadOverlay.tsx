@@ -1,21 +1,24 @@
 /** The save and load dialog: the list of savegames, with overwrite and delete confirmations. */
 import { clickOnKey } from '../lib/a11y';
 import { useState } from 'react';
-import { AlertTriangle, ChevronRight, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Download, Trash2, X } from 'lucide-react';
 import type { SaveMetadata } from '../lib/cloudSaves';
 
 export function SaveLoadOverlay({ 
   saves, 
   onSave, 
   onLoad, 
-  onDelete, 
-  onClose, 
-  mode 
-}: { 
-  saves: SaveMetadata[], 
-  onSave?: (id?: string, name?: string) => void, 
-  onLoad?: (id: string) => void, 
-  onDelete: (id: string) => void, 
+  onDelete,
+  onExport,
+  onClose,
+  mode
+}: {
+  saves: SaveMetadata[],
+  onSave?: (id?: string, name?: string) => void,
+  onLoad?: (id: string) => void,
+  onDelete: (id: string) => void,
+  /** Downloads the savegame as a JSON file. */
+  onExport?: (id: string) => void,
   onClose: () => void,
   mode: 'save' | 'load'
 }) {
@@ -83,7 +86,17 @@ export function SaveLoadOverlay({
                   </div>
                   <div className="flex items-center gap-2">
                     {mode === 'load' && selectedSlot === slot.id && <ChevronRight className="text-accent" size={16} />}
-                    <button 
+                    {onExport && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onExport(slot.id); }}
+                        title="Export as JSON file"
+                        aria-label={`Export ${slot.name} as JSON file`}
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-2 text-muted border border-transparent hover:text-accent hover:border-rule hover:bg-surface transition-all rounded-sm"
+                      >
+                        <Download size={16} />
+                      </button>
+                    )}
+                    <button
                       onClick={(e) => { e.stopPropagation(); setShowDeleteConfirm(slot.id); }}
                       className="opacity-0 group-hover:opacity-100 p-2 text-muted border border-transparent hover:text-accent hover:border-rule hover:bg-surface transition-all rounded-sm"
                     >
