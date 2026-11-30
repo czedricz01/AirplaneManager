@@ -2449,14 +2449,17 @@ der neutrale Wert. Die Liste ist eine Konstante im Modell, die Rivalen-Ansicht z
 
   | Wert | Easy | Normal | Hard | Wirkt in |
   |---|---|---|---|---|
-  | Startkasse `RIVAL_START_CASH_1960` | 50 Mio. $ | 80 Mio. $ | 120 Mio. $ | 7.7 |
-  | Startflotte (Flugzeuge) | 2 | 3 | 4 | 7.7 |
+  | Startkasse `RIVAL_START_CASH_1960` | 50 Mio. $ | 80 Mio. $ | 160 Mio. $ (E120) | 7.7 |
+  | Startflotte (Flugzeuge) | 2 | 3 | 5 (E120) | 7.7 |
   | Suchbreite (beste Ziele + 2 zufällige) | 4 | 8 | 12 | 7.9 |
   | Schätzfehler auf den erwarteten Gewinn | ± 40 % | ± 10 % | 0 | 7.9 |
   | Kaufneigung je Monat | 0,12 | 0,45 | 0,85 | 7.11 |
   | Feinabstimmung | nie | jeden 2. Monat (zufällig) | jeden Monat | 7.8 |
   | Verlierer und Eröffnungen je Monat | 1 | 1 | 2 | 7.8, 7.9 |
   | Eröffnung nur mit erwartetem Gewinn > 0 | nein (jeder 2. Versuch) | ja | ja | 7.9 |
+  | Typwahl beim Kauf nur unter bezahlbaren Typen (`buyAffordableType`) | nein | nein | ja (E120) | 7.11 |
+  | Paare und Drehkreuze des Spielers in der Vorauswahl × (`playerTargetWeight`) | 1 | 1 | 3 (E120) | 7.9 |
+  | Angriff: bis zu `RIVAL_ATTACK_PAIRS` = 4 Paare des Spielers prüfen, auch ohne eigenes Drehkreuz (`attackPlayerRoutes`) | nein | nein | ja (E120) | 7.9 |
 
 - Neu: keine Wirkung auf Nachfrage, Preise, Treibstoff oder Kabine (E4, W3). Die Easy-Kabine mit 85 % First
   entfällt: Sie gehörte zu den Easy-Preisen von 2,25 × Grundpreis und wäre zum Marktpreis nur ein Fehler im Modell,

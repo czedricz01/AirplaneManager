@@ -1763,10 +1763,22 @@ export interface RivalStrengthDef {
   /** Wahrscheinlichkeit, auch ohne erwarteten Gewinn > 0 zu eröffnen (Easy: jeder 2. Versuch). 7.9. */
   readonly openWithoutProfitChance: number;
   /**
-   * Kauft nur, wenn der gewählte Typ auf der gefundenen Strecke nach Kapitalkosten Gewinn erwartet
-   * (`profitAfterCapital` > 0, E81). Ohne diese Prüfung reicht ein erwarteter Gewinn vor Kapitalkosten. 7.11, E120.
+   * Wählt beim Kauf nur unter Typen, die die Kauf-Prüfung bestehen (`rivalBuyBlocker`: Anteil der Kasse, Reserve,
+   * ohne Gewinn), den besten nach Gewinn nach Kapitalkosten (E120). Ohne: der beste Typ überhaupt; ist er zu teuer,
+   * kauft die KI in diesem Monat nichts. 7.11.
    */
-  readonly buyNeedsCapitalReturn: boolean;
+  readonly buyAffordableType: boolean;
+  /**
+   * Gewicht von Zielen am Spieler (E120): Paare, die der Spieler fliegt, und Drehkreuze des Spielers zählen in der
+   * Vorauswahl (7.9) und als Ort eines neuen Drehkreuzes (7.13) so viel mal mehr; 1 = kein Unterschied.
+   */
+  readonly playerTargetWeight: number;
+  /**
+   * Angriff auf Strecken des Spielers (E120): Bei der Planung prüft die KI zusätzlich bis zu `RIVAL_ATTACK_PAIRS` Paare,
+   * die der Spieler fliegt, auch wenn keines der beiden Enden ihr Drehkreuz ist. Eröffnet wird wie sonst nur mit
+   * erwartetem Gewinn (7.9). Die KI gründet nie am Drehkreuz des Spielers (7.7). 7.9.
+   */
+  readonly attackPlayerRoutes: boolean;
 }
 
 /** KI-Stärken (früher `src/lib/aiSimulation.ts`, entfernt in 5.2b). Startwerte (3.9). SPEZIFIKATION 7.3. */
@@ -1780,7 +1792,9 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     fineTuneChance: 0,
     actionsPerMonth: 1,
     openWithoutProfitChance: 0.5,
-    buyNeedsCapitalReturn: false,
+    buyAffordableType: false,
+    playerTargetWeight: 1,
+    attackPlayerRoutes: false,
   },
   normal: {
     startCash1960: 80_000_000,
@@ -1791,20 +1805,30 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     fineTuneChance: 0.5,
     actionsPerMonth: 1,
     openWithoutProfitChance: 0,
-    buyNeedsCapitalReturn: false,
+    buyAffordableType: false,
+    playerTargetWeight: 1,
+    attackPlayerRoutes: false,
   },
   hard: {
-    startCash1960: 120_000_000,
-    startFleet: 4,
+    startCash1960: 160_000_000,
+    startFleet: 5,
     searchWidth: 12,
     forecastNoise: 0,
     buyChance: 0.85,
     fineTuneChance: 1,
     actionsPerMonth: 2,
     openWithoutProfitChance: 0,
-    buyNeedsCapitalReturn: false,
+    buyAffordableType: true,
+    playerTargetWeight: 3,
+    attackPlayerRoutes: true,
   },
 };
+
+/** Höchste Zahl der KI, die beim Spielstart gewählt werden kann (Wunsch im Chat 30.11.2026, E121; vorher 12). SPEZIFIKATION 7.7. */
+export const MAX_AI_AIRLINES = 24;
+
+/** So viele Paare des Spielers prüft eine angreifende KI je Planung höchstens (die mit den meisten Abflügen, E120). SPEZIFIKATION 7.9. */
+export const RIVAL_ATTACK_PAIRS = 4;
 
 /** Zur Vorauswahl der besten Ziele kommen so viele zufällige (Alt-Code: `:503-521`). SPEZIFIKATION 7.9. */
 export const RIVAL_RANDOM_TARGETS = 2;

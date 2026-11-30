@@ -17,7 +17,7 @@ const HubPickerModal = React.lazy(() => import('../HubPickerModal').then(m => ({
 import { maxAirportLevel } from '../../lib/airportAccess';
 import { rankDef } from '../../lib/airlineRank';
 import { budgetLabel, formatCurrency, yearOf } from '../../lib/format';
-import { START_CAPITAL_TIERS_1960 } from '../../model/constants';
+import { MAX_AI_AIRLINES, START_CAPITAL_TIERS_1960 } from '../../model/constants';
 import { startCapital } from '../../model/progress';
 import { writeString } from '../../lib/safeStorage';
 
@@ -245,7 +245,7 @@ export function NewGameScreen({
                           id="new-game-rivals"
                           type="range"
                           min="0"
-                          max="12"
+                          max={MAX_AI_AIRLINES}
                           value={aiAirlinesCount}
                           disabled={!!newGameScenario}
                           onChange={(e) => setAiAirlinesCount(parseInt(e.target.value))}
@@ -253,7 +253,7 @@ export function NewGameScreen({
                         />
                         <div className="flex justify-between text-2xs text-muted">
                           <span>0</span>
-                          <span>12</span>
+                          <span>{MAX_AI_AIRLINES}</span>
                         </div>
                       </div>
                       <div className="space-y-4 short:space-y-2">

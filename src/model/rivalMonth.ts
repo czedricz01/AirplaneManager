@@ -122,6 +122,7 @@ import {
   RIVAL_SLOT_IDLE_MONTHS,
   RIVAL_SLOT_SHARE_HUB,
   RIVAL_SLOT_SHARE_OTHER,
+  RIVAL_ATTACK_PAIRS,
   RIVAL_STRENGTH,
   RIVAL_SUBSIDY_ENABLED,
   SALE_TO_LIQUIDATION_MONTHS,
@@ -284,6 +285,8 @@ export interface TargetCandidate {
   readonly playerTier3: boolean;
   /** Bedient die KI das Paar schon? */
   readonly served: boolean;
+  /** Fliegt der Spieler das Paar, oder ist das Ziel ein Drehkreuz des Spielers (E120)? */
+  readonly playerTarget?: boolean;
 }
 
 /** Was die Vorauswahl über Drehkreuz und Flugzeug weiß. */
@@ -325,11 +328,14 @@ export function preselectScore(target: TargetCandidate, ctx: PreselectContext): 
   const crowding = target.otherRivalHub
     ? PRESELECT_RIVAL_HUB_WEIGHT
     : 1 / (1 + target.otherDepartures / PRESELECT_CROWDING_DEPARTURES);
+  // Hard sucht die Märkte des Spielers (E120).
+  const player = target.playerTarget ? RIVAL_STRENGTH[ctx.strength].playerTargetWeight : 1;
   return (
     Math.sqrt(Math.max(0, hub * dest)) *
     Math.min(1, target.km / (PRESELECT_RANGE_SHARE * ctx.rangeKm)) *
     longHaulFactor(ctx.personality, target.km) *
-    crowding
+    crowding *
+    player
   );
 }
 
@@ -1498,6 +1504,18 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       : 0;
   const playerTier3At = (id: string) => others.some((o) => (o.airports[id]?.managementTier ?? 0) >= MAX_MANAGEMENT_TIER);
   const otherRoutes = others.flatMap((o) => o.routes.map((r) => ({ origin: r.from, destination: r.to, weeklyFrequency: r.departuresPerWeek / 2 })));
+  // Märkte des Spielers (Gesellschaften ohne KI): Paare und Drehkreuze, für `playerTargetWeight` (E120).
+  const playerCompanies = others.filter((o) => rivalAgentOf(o) === undefined);
+  const playerPairs = new Set(playerCompanies.flatMap((o) => o.routes.map((r) => pairKeyOf(r.from, r.to))));
+  /** Abflüge je Woche des Spielers je Paar (Schlüssel „von|nach“ in fester Reihenfolge), für den Angriff (E120). */
+  const playerPairDepartures = new Map<string, number>();
+  for (const o of playerCompanies) {
+    for (const r of o.routes) {
+      const [from, to] = r.from < r.to ? [r.from, r.to] : [r.to, r.from];
+      playerPairDepartures.set(`${from}|${to}`, (playerPairDepartures.get(`${from}|${to}`) ?? 0) + r.departuresPerWeek);
+    }
+  }
+  const playerHubIds = new Set(playerCompanies.flatMap((o) => o.hubs ?? []));
   const otherRivalHubs = new Set(
     others.filter((o) => {
       const a = rivalAgentOf(o);
@@ -1602,6 +1620,7 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
           slotsFree: hubRoom >= 1 && room(id, cls) >= 1,
           playerTier3: playerTier3At(hub) || playerTier3At(id),
           served: routes.some((r) => pairKeyOf(r.from, r.to) === pairKeyOf(hub, id)),
+          playerTarget: playerPairs.has(pairKeyOf(hub, id)) || playerHubIds.has(id),
         };
       });
       const hubSize = sizeOf(hub);
@@ -1611,6 +1630,25 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
         (k) => rng(ctx.seed, X, 'target', `${company.id}|${key}|${hub}|${k}`),
       );
       for (const i of chosen) items.push({ hub, target: ids[i], km: candidates[i].km });
+    }
+    // Angriff (E120): Hard prüft zusätzlich Paare des Spielers, auch ohne eigenes Drehkreuz an einem Ende; die meisten
+    // Abflüge zuerst, höchstens `RIVAL_ATTACK_PAIRS`. Nicht mit Spieler-Stufe 3 an einem Ende (E63), nicht schon bedient.
+    if (RIVAL_STRENGTH[agent.strength].attackPlayerRoutes) {
+      const attack = [...playerPairDepartures.entries()]
+        .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+        .map(([pair]) => pair.split('|') as [string, string])
+        .filter(([from, to]) => {
+          const a = airports[from];
+          const b = airports[to];
+          if (!a || !b || playerTier3At(from) || playerTier3At(to)) return false;
+          if (routes.some((r) => pairKeyOf(r.from, r.to) === pairKeyOf(from, to))) return false;
+          if (items.some((it) => pairKeyOf(it.hub, it.target) === pairKeyOf(from, to))) return false;
+          const km = distanceKm(a.coords, b.coords);
+          return km >= MIN_ROUTE_KM && km <= type.maxRange && runwayFits(type.icaoCode, a.maxIcaoCode) && runwayFits(type.icaoCode, b.maxIcaoCode) &&
+            room(from, cls) >= 1 && room(to, cls) >= 1;
+        })
+        .slice(0, RIVAL_ATTACK_PAIRS);
+      for (const [from, to] of attack) items.push({ hub: from, target: to, km: distanceKm(airports[from].coords, airports[to].coords) });
     }
     if (items.length === 0) return null;
     const busy = busyMinutesOf(plane, base.routes);
@@ -1808,6 +1846,19 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       }
     }
     if (found) {
+      // Gleiche Eingaben wie die Kauf-Prüfung unten, ohne Preis und Slot-Kosten (je Typ).
+      const buyCheck = {
+        personality,
+        strength: agent.strength,
+        month: next,
+        cash,
+        allFlying,
+        growthStop: severityGrowthStop,
+        routeFound: true,
+        recentProfit: hadRecentProfit([...company.reports.map((r) => r.result), ctx.result]),
+        u: uBuy,
+        buyChance,
+      };
       const options: PurchaseOption[] = catalog.map((t) => {
         const fits =
           isOnMarket(t, next) &&
@@ -1822,36 +1873,30 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
           return { ...t, runwayOk: false, inRange: false, price: 0, expectedProfit: 0 };
         }
         const built = withRoute(current(), candidate, found.hub, found.target, f, found.fareRatios, planId, RAMP_MONTHS);
+        const price = newAircraftPrice(candidate.listPrice1960, candidate.cabinListPrice1960, next);
+        // Hard (E120): nur Typen, die die Kauf-Prüfung bestehen (Anteil der Kasse, Reserve, ohne Gewinn); sonst
+        // scheiterte der Kauf am teuersten Typ, obwohl ein günstigerer gepasst hätte.
+        if (
+          RIVAL_STRENGTH[agent.strength].buyAffordableType &&
+          rivalBuyBlocker({ ...buyCheck, price, slotCost: withRoute(current(), candidate, found.hub, found.target, f, {}, planId, 0).slotCost }) !== null
+        ) {
+          return { ...t, runwayOk: false, inRange: false, price: 0, expectedProfit: 0 };
+        }
         return {
           ...t,
           runwayOk: true,
           inRange: true,
-          price: newAircraftPrice(candidate.listPrice1960, candidate.cabinListPrice1960, next),
+          price,
           expectedProfit: plannerRouteResult(stateWith(built.company), company.id, planId, 2 * f),
         };
       });
       const pick = pickPurchaseType(options, next);
-      // Hard kauft nur, was nach Kapitalkosten Gewinn erwartet (E120).
-      const paysBack = pick >= 0 && profitAfterCapital(options[pick].expectedProfit, options[pick].price) > 0;
-      if (pick >= 0 && (paysBack || !RIVAL_STRENGTH[agent.strength].buyNeedsCapitalReturn)) {
+      if (pick >= 0) {
         const plane = rivalAircraft(personality, catalog[pick], next, newId('a'));
         const f = Math.min(found.plan.weeklyFrequency, rivalMaxRotations(found.km, plane.cruiseSpeed, plane.aircraftClass, 0, plane.quickTurn));
         const price = options[pick].price;
         const slotCost = withRoute(current(), plane, found.hub, found.target, f, {}, planId, 0).slotCost;
-        const blocker = rivalBuyBlocker({
-          personality,
-          strength: agent.strength,
-          month: next,
-          cash,
-          allFlying,
-          growthStop: severityGrowthStop,
-          routeFound: true,
-          price,
-          slotCost,
-          recentProfit: hadRecentProfit([...company.reports.map((r) => r.result), ctx.result]),
-          u: uBuy,
-          buyChance,
-        });
+        const blocker = rivalBuyBlocker({ ...buyCheck, price, slotCost });
         if (blocker === null) {
           cash -= price;
           aircraft = [...aircraft, plane];
@@ -2084,7 +2129,20 @@ export function foundRivalCompany(
     id = `rival-f${month}-${hub}`;
     if (taken.has(id)) return null;
   }
-  const p = personality as RivalPersonality;
+  const company = newRivalAt(state, strength, hub, personality as RivalPersonality, id, u);
+  return company && rivalHubViable(state, company) ? company : null;
+}
+
+/** Neue KI mit Drehkreuz `hub`: Startflotte und Startkasse nach Stärke, Stufe 2 und ein Schalter (7.7). `null` ohne lieferbaren Typ. */
+function newRivalAt(
+  state: ModelState,
+  strength: RivalStrength,
+  hub: string,
+  p: RivalPersonality,
+  id: string,
+  u: (purpose: string, k?: string | number) => number,
+): CompanyState | null {
+  const month = state.month;
   const catalog = state.catalog ?? [];
   const aircraft: AircraftState[] = [];
   startFleetKinds(strength).forEach((kind, i) => {
@@ -2112,7 +2170,7 @@ export function foundRivalCompany(
     hubs: [hub],
     agent: newRivalAgent(p, strength),
   };
-  return rivalHubViable(state, company) ? company : null;
+  return company;
 }
 
 /**
