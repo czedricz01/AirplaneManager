@@ -373,6 +373,22 @@ export function rivalMaxRotations(greatCircleKm: number, speedKmh: number, cls: 
   return Math.max(1, weeklyTripCapacity(aircraftTripMinutes(greatCircleKm, speedKmh, cls, quickTurn), busyMinutes));
 }
 
+/**
+ * Umläufe mehrerer Strecken eines Flugzeugs in seine Woche einpassen (E138, O115): der Reihe nach je Strecke höchstens
+ * so viele Umläufe, wie neben den früheren Strecken noch Zeit ist (`weeklyTripCapacity`). 0 = die Strecke passt nicht
+ * mehr. SPEZIFIKATION 7.11.
+ *
+ * @param trips je Strecke Umlaufzeit in Minuten (`aircraftTripMinutes`) und gewünschte Umläufe je Woche.
+ */
+export function fitTripsToWeek(trips: readonly { readonly cycleMinutes: number; readonly weeklyFrequency: number }[]): number[] {
+  let busy = 0;
+  return trips.map((t) => {
+    const f = Math.max(0, Math.min(Math.round(t.weeklyFrequency), weeklyTripCapacity(t.cycleMinutes, busy)));
+    busy += f * t.cycleMinutes;
+    return f;
+  });
+}
+
 /** Bewertete Flugzahlen je Ziel: 100 %, 60 %, 30 % der höchsten Umläufe, gerundet, mindestens 1, ohne doppelte. SPEZIFIKATION 7.9. */
 export function planFrequencies(maxRotations: number): number[] {
   const out: number[] = [];
@@ -1841,8 +1857,19 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     const route = old && routes.find((r) => r.aircraftId === old.id);
     // Alle Strecken des Flugzeugs (Zweitstrecken, E138) müssen zum neuen Typ passen.
     const planeRoutes = old ? routes.filter((r) => r.aircraftId === old.id) : [];
+    /** Die Strecken von `old` auf `plane` (Kennung `planeId`), Umläufe in die Woche von `plane` eingepasst (O115). */
+    const movedRoutes = (plane: AircraftState, planeId: string): RouteState[] => {
+      const fitted = fitTripsToWeek(
+        planeRoutes.map((r) => ({
+          cycleMinutes: aircraftTripMinutes(kmOf(r), plane.cruiseSpeed, plane.aircraftClass, plane.quickTurn),
+          weeklyFrequency: r.departuresPerWeek / 2,
+        })),
+      );
+      return planeRoutes
+        .map((r, i) => ({ ...r, aircraftId: planeId, departuresPerWeek: 2 * fitted[i], service: serviceFor(plane, kmOf(r)) }))
+        .filter((r) => r.departuresPerWeek > 0);
+    };
     if (old && route) {
-      const km = kmOf(route);
       const longest = Math.max(...planeRoutes.map(kmOf));
       const candidateId = `${company.id}-candidate`;
       const options: PurchaseOption[] = catalog.map((t) => {
@@ -1853,17 +1880,19 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
           planeRoutes.every((r) => runwayFits(t.icaoCode, airports[r.from].maxIcaoCode) && runwayFits(t.icaoCode, airports[r.to].maxIcaoCode));
         if (!fits) return { ...t, runwayOk: false, inRange: false, price: 0, expectedProfit: 0 };
         const candidate = rivalAircraft(personality, t, next, candidateId);
+        // O115: alle Strecken des Flugzeugs auf den neuen Typ, Umläufe in seine Woche eingepasst; Gewinn = Summe.
+        const moved = movedRoutes(candidate, candidateId);
         const swapped: CompanyState = {
           ...current(),
           aircraft: [...aircraft.filter((p) => p.id !== old.id), candidate],
-          routes: routes.map((r) => (r.id === route.id ? { ...r, aircraftId: candidateId, service: serviceFor(candidate, km) } : r)),
+          routes: [...routes.filter((r) => r.aircraftId !== old.id), ...moved],
         };
         return {
           ...t,
           runwayOk: true,
           inRange: true,
           price: newAircraftPrice(candidate.listPrice1960, candidate.cabinListPrice1960, next),
-          expectedProfit: plannerRouteResult(stateWith(swapped), company.id, route.id, route.departuresPerWeek),
+          expectedProfit: sumOf(moved.map((r) => plannerRouteResult(stateWith(swapped), company.id, r.id, r.departuresPerWeek))),
         };
       });
       const pick = pickPurchaseType(options, next);
@@ -1874,7 +1903,8 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
           const plane = rivalAircraft(personality, catalog[pick], next, newId('a'));
           cash -= price;
           aircraft = [...aircraft, plane];
-          routes = routes.map((r) => (r.aircraftId === old.id ? { ...r, aircraftId: plane.id, service: serviceFor(plane, kmOf(r)) } : r));
+          const moved = new Map(movedRoutes(plane, plane.id).map((r) => [r.id, r]));
+          routes = routes.filter((r) => r.aircraftId !== old.id || moved.has(r.id)).map((r) => moved.get(r.id) ?? r);
           sell(old.id);
           say('modernized', plane.id, price);
         }
