@@ -1001,3 +1001,5 @@ erfassen. Kein Code ändern. Ergebnis nach `bestand/VORLAGE.md`.
 | 30.11.2026 | Auswahl | Zusatzpakete im Chat ausgewählt (E128): (2), (4), (5), (6) machen, (3) deutsche Ortsnamen und (7) Test-Strategien verworfen; nächstes Paket (5) |
 | 30.11.2026 | Z5, Z4, Z26 | Doppelte Flughäfen gestrichen (E129), Cloud-Spielstände geprüft und zwei Fehler behoben (E130), Browser-Test und Rechenzeit mit 24 Hard-KI (E131); Funde 98–111; neue Fragen O109–O113 |
 | 30.11.2026 | O109–O113, Z7 | O109–O113 = A (E132–E136); Z7: Spielstand gepackt in IndexedDB (`balance/Z7-spielstand-packen.md`) |
+
+Stand: 30.11.2026 · Zusatz außerhalb des Neubaus: Konzept „Preis-Analyse“ (Spanne statt genauem besten Preis) geschrieben, nichts umgesetzt: `docs/konzepte/preis-analyse.md`. Fragen im Chat beantwortet (E137); Umsetzung als eigenes Paket noch offen.
