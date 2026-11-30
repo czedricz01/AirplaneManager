@@ -22,27 +22,29 @@ const S = (name: string, over: Partial<Strategy>): Strategy => ({
   maxRoutes: 0, needPositiveForecast: false, buysPerMonth: 1, ...over,
 });
 
+// `fit: true` (Paket T1): Typ passend zum Ziel (`fitTypes`, `src/balance/playtest.ts`); ohne: ein Typ nach `plane` wie bis D5.
+// Die „-gross“- und „schlecht“-Strategien behalten ihren Typ (sie stehen gerade für diese Wahl).
 export const STRATEGIES: Strategy[] = [
   // Spieler, der die Vorschläge von Kaufdialog und Planer übernimmt: Kabine alles Economy, kein Service, Marktpreis, 1×/Tag.
-  S('standard', { plane: 'mid' }),
+  S('standard', { fit: true, plane: 'mid' }),
   // Wie „standard“, aber mit dem besten Preis des Planers und nur bei positiver Prognose; schließt Dauer-Verlierer.
-  S('vorsichtig', { plane: 'mid', price: 'best', needPositiveForecast: true, cutAfter: 6 }),
+  S('vorsichtig', { fit: true, plane: 'mid', price: 'best', needPositiveForecast: true, cutAfter: 6 }),
   // Ryanair: dichte Kabine ohne Service, 15 % unter Markt, größter Typ bis 150 Sitze, Frequenz nach Prognose.
-  S('ryanair', { style: 'lcc', price: 0.85, pick: 'forecast', plane: 'mid', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2 }),
+  S('ryanair', { fit: true, style: 'lcc', price: 0.85, pick: 'forecast', plane: 'mid', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2 }),
   // Wie „ryanair“, aber mehrere Strecken je Flugzeug hintereinander am Tag (Paket 5.4f, E98: kurze Wende zählt nur so).
-  S('ryanair-pack', { style: 'lcc', price: 0.85, pick: 'forecast', plane: 'mid', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2, pack: true }),
+  S('ryanair-pack', { fit: true, style: 'lcc', price: 0.85, pick: 'forecast', plane: 'mid', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2, pack: true }),
   // Wie „ryanair-pack“, aber mit dem besten Preis des Planers statt fest 0,85 (Paket 5.4f: Zusatzlauf, E91/E105).
-  S('lcc-best-pack', { style: 'lcc', price: 'best', pick: 'forecast', plane: 'mid', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2, pack: true }),
+  S('lcc-best-pack', { fit: true, style: 'lcc', price: 'best', pick: 'forecast', plane: 'mid', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2, pack: true }),
   // Wie „vorsichtig“, aber ebenfalls mehrere Strecken je Flugzeug (Vergleich zu „ryanair-pack“).
-  S('vorsichtig-pack', { plane: 'mid', price: 'best', needPositiveForecast: true, cutAfter: 6, pack: true }),
+  S('vorsichtig-pack', { fit: true, plane: 'mid', price: 'best', needPositiveForecast: true, cutAfter: 6, pack: true }),
   // Wie „ryanair“, aber mit dem größten Schmalrumpf (757, A321).
   S('ryanair-gross', { style: 'lcc', price: 0.85, pick: 'forecast', plane: 'narrow', trips: 'fit', cutAfter: 4, needPositiveForecast: true, buysPerMonth: 2 }),
   // Luxus: Boutique-Kabine und -Service, bester Preis (Zahlungsbereitschaft), effiziente Flugzeuge.
-  S('luxus', { style: 'boutique', price: 'best', pick: 'forecast', plane: 'efficient', trips: 7, cutAfter: 4, needPositiveForecast: true }),
+  S('luxus', { fit: true, style: 'boutique', price: 'best', pick: 'forecast', plane: 'efficient', trips: 7, cutAfter: 4, needPositiveForecast: true }),
   // Luxus mit festem Aufschlag 35 % statt bestem Preis.
-  S('luxus-fix', { style: 'boutique', price: 1.35, pick: 'popular', plane: 'mid', trips: 7, cutAfter: 6 }),
+  S('luxus-fix', { fit: true, style: 'boutique', price: 1.35, pick: 'popular', plane: 'mid', trips: 7, cutAfter: 6 }),
   // Optimierer: bester Preis jeden Monat, beste Prognose, Frequenz nach Prognose, schließt Verlierer schnell.
-  S('optimierer', { style: 'optimizer', price: 'best', pick: 'forecast', plane: 'efficient', trips: 'fit', cutAfter: 3, needPositiveForecast: true, buysPerMonth: 2 }),
+  S('optimierer', { fit: true, style: 'optimizer', price: 'best', pick: 'forecast', plane: 'efficient', trips: 'fit', cutAfter: 3, needPositiveForecast: true, buysPerMonth: 2 }),
   // Flag Carrier mit großen Flugzeugen auf beliebten Zielen, Marktpreis.
   S('flag-gross', { style: 'flag', price: 1, pick: 'popular', plane: 'big', trips: 7, cutAfter: 6 }),
   // Schlecht: guter Service zu Dumpingpreisen, irgendein Ziel, so oft wie möglich, keine Reserve, 3 Käufe je Monat.

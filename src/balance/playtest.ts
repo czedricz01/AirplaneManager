@@ -81,6 +81,10 @@ export interface Strategy {
    * Mitternacht); erst wenn keins passt, ein Flugzeug kaufen. So teilen sich mehrere Strecken die Flugzeug-Kosten
    * (`aircraftShare`, 5.9). Paket 5.4f (E98). */
   readonly pack?: boolean;
+  /** Typ passend zum Ziel (Paket T1, Fund 76/79): beim Kauf je Größenklasse (`FIT_SEAT_BANDS`) den ersten bezahlbaren
+   * Typ nach `plane` prüfen und den mit der höchsten Rendite (Prognose ÷ Kosten) nehmen; die Größen-Grenze von `mid`/`narrow` entfällt.
+   * Ziele wie bei `pick`. Freie und gepackte Flugzeuge behalten ihren Typ. */
+  readonly fit?: boolean;
 }
 
 export interface PlaySettings {
@@ -560,6 +564,22 @@ function packablePlane(g: Game): { plane: OwnedAircraft; starts: DayStarts } | u
   return best && { plane: best.plane, starts: best.starts };
 }
 
+/** Obergrenzen der Größenklassen (Sitze) für die Typwahl `fit`: Commuter, Regional, kleiner und großer Schmalrumpf/Großraum. */
+export const FIT_SEAT_BANDS: readonly number[] = [60, 130, 220, Infinity];
+
+/** Typen für `fit`: je Größenklasse der erste in `order` (Reihenfolge der Strategie), der `affordable` besteht. */
+export function fitTypes<T extends { readonly capacity: number }>(order: readonly T[], affordable: (t: T) => boolean): T[] {
+  const out: T[] = [];
+  const taken = new Set<number>();
+  for (const t of order) {
+    const band = FIT_SEAT_BANDS.findIndex((b) => t.capacity <= b);
+    if (taken.has(band) || !affordable(t)) continue;
+    taken.add(band);
+    out.push(t);
+  }
+  return out;
+}
+
 /** Freies Flugzeug (ohne Strecke), mit `pack` ein Flugzeug mit freier Zeit, sonst Kauf; dann die beste Strecke nach der Strategie. */
 function openRoute(
   g: Game, s: PlaySettings, st: Strategy, hub: Airport, rng: () => number,
@@ -574,7 +594,9 @@ function openRoute(
   const types = buyableTypes(g).filter((t) => fitsAirport(t, hub) && (!st.typeId || t.id === st.typeId));
   if (!idle && types.length === 0) return false;
   const priceOf = (t: Aircraft) => unitPrice(t, cabinConfig(st.style, t, g.month), g.month);
-  const pool = st.plane === 'mid' ? (types.some((t) => t.capacity <= 150) ? types.filter((t) => t.capacity <= 150) : types)
+  // Mit `fit` zählt die Größen-Grenze der Strategie nicht: Der Spieler nimmt je Größenklasse den Typ nach seiner Art.
+  const pool = st.fit ? types
+    : st.plane === 'mid' ? (types.some((t) => t.capacity <= 150) ? types.filter((t) => t.capacity <= 150) : types)
     : st.plane === 'narrow' ? (types.some((t) => t.class !== 'Widebody') ? types.filter((t) => t.class !== 'Widebody') : types)
     : types;
   const order = [...pool].sort((a, b) =>
@@ -592,80 +614,115 @@ function openRoute(
       .filter((x) => x.km <= t.maxRange && x.km >= 150)
       .sort((x, y) => y.pop - x.pop);
 
-  // Flugzeug: das freie, sonst der erste bezahlbare Typ (Preis + Slots + Verwaltung + Reserve).
+  // Flugzeug: das freie, sonst der erste bezahlbare Typ (Preis + Slots + Verwaltung + Reserve);
+  // mit `fit` je Größenklasse der erste bezahlbare (`fitTypes`), entschieden wird je Ziel nach der Prognose.
   const packed = st.pack && !idle && !noPack ? packablePlane(g) : undefined;
   let plane: OwnedAircraft | undefined = idle ?? packed?.plane;
-  let type: Aircraft | undefined = plane ? (aircraftList.find((a) => a.id === plane!.id) ?? plane) : undefined;
   const starts = packed?.starts;
-  if (!plane) {
-    for (const t of order) {
-      if (g.capital - priceOf(t) - reserve > 0) {
-        type = t;
-        break;
+  const affordable = (t: Aircraft) => g.capital - priceOf(t) - reserve > 0;
+  let tryTypes: Aircraft[];
+  if (plane) tryTypes = [aircraftList.find((a) => a.id === plane!.id) ?? plane];
+  else if (st.fit) tryTypes = fitTypes(order, affordable);
+  else {
+    const first = order.find(affordable);
+    tryTypes = first ? [first] : [];
+  }
+  if (tryTypes.length === 0) return false;
+
+  // Ziele: bei `popular` die beliebtesten, die einer der Typen erreicht (mit `fit` gleiche Liste für alle Typen).
+  let shared: ReturnType<typeof candidates> | undefined;
+  if (tryTypes.length > 1) {
+    const reach = new Map<string, ReturnType<typeof candidates>[number]>();
+    for (const t of tryTypes) for (const c of candidates(t)) reach.set(c.a.id, c);
+    shared = [...reach.values()].sort((x, y) => y.pop - x.pop);
+  }
+
+  type Option = { a: Airport; km: number; pop: number; forecast: number; route: SimulatedRoute; cost: number; type: Aircraft };
+  /** Beste Strecke für einen Typ nach der Strategie (`popular`: erstes passendes Ziel, sonst höchste Prognose). */
+  const evaluate = (type: Aircraft): Option | undefined => {
+    const kind = slotKindOf(type);
+    let list = shared ? shared.filter((c) => c.km <= type.maxRange && fitsAirport(type, c.a)) : candidates(type);
+    if (st.pick === 'random' || st.pick === 'any') {
+      if (st.pick === 'random') list = list.slice(0, 40);
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
       }
     }
-    if (!type) return false;
-  }
-  const kind = slotKindOf(type!);
-  let list = candidates(type!);
-  if (st.pick === 'random' || st.pick === 'any') {
-    if (st.pick === 'random') list = list.slice(0, 40);
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
+    if (shared && st.pick !== 'forecast') {
+      // Gleiche Ziel-Reihe für alle Typen: die 8 beliebtesten, die irgendein Typ erreicht; dieser Typ nur, wo er hinkommt.
+      const top = new Set(shared.slice(0, 8).map((c) => c.a.id));
+      list = list.filter((c) => top.has(c.a.id));
+    } else list = list.slice(0, st.pick === 'forecast' ? (st.trips === 'fit' ? 15 : 30) : 8);
+    if (list.length === 0) return undefined;
+
+    // Hypothetisches Flugzeug in die Flotte, damit der Planer rechnen kann.
+    let testPlane = plane;
+    if (!testPlane) {
+      const config = cabinConfig(st.style, type, g.month);
+      [testPlane] = createOwnedAircraft(type, 1, { config, baseInteriorPop: 50, hub: g.selectedHub, existingRegistrations: g.fleet.map((x) => x.registration), purchasedAt: g.month });
     }
-  }
-  list = list.slice(0, st.pick === 'forecast' ? (st.trips === 'fit' ? 15 : 30) : 8);
-  if (list.length === 0) return false;
+    const test: Game = { ...g, fleet: plane ? g.fleet : [...g.fleet, testPlane!] };
+    const state = modelGame(test, ENV).state;
 
-  // Hypothetisches Flugzeug in die Flotte, damit der Planer rechnen kann.
-  let testPlane = plane;
-  if (!testPlane) {
-    const config = cabinConfig(st.style, type!, g.month);
-    [testPlane] = createOwnedAircraft(type!, 1, { config, baseInteriorPop: 50, hub: g.selectedHub, existingRegistrations: g.fleet.map((x) => x.registration), purchasedAt: g.month });
-  }
-  const test: Game = { ...g, fleet: plane ? g.fleet : [...g.fleet, testPlane!] };
-  const state = modelGame(test, ENV).state;
-
-  let best: { a: Airport; km: number; pop: number; forecast: number; route: SimulatedRoute; cost: number } | undefined;
-  for (const c of list) {
-    const tripOptions = st.trips === 'fit' ? [7, 14, 21, 28] : [undefined];
-    for (const n of tripOptions) {
-      const draft = draftRoute(test, hub, c.a, testPlane!, st, {}, n, starts);
-      const need = draft.schedule!.length;
-      if (need === 0 || (n !== undefined && need < n)) continue;
-      const costHub = airportCost(g, hub.id, kind, need);
-      const costDest = airportCost(g, c.a.id, kind, need);
-      if (costHub === null || costDest === null) continue;
-      const fares = faresFor(state, test, draft, testPlane!, st, true);
-      const route = { ...draft, ticketPrices: fares, activeTicketPrices: fares };
-      const planned: PlannedRoute = { route, isNew: true, startMonth: g.startMonth };
-      let forecast = NaN;
-      try {
-        forecast = routeForecast(state, planned)?.weeklyProfit ?? NaN;
-      } catch {
-        forecast = NaN;
+    let best: Option | undefined;
+    for (const c of list) {
+      const tripOptions = st.trips === 'fit' ? [7, 14, 21, 28] : [undefined];
+      for (const n of tripOptions) {
+        const draft = draftRoute(test, hub, c.a, testPlane!, st, {}, n, starts);
+        const need = draft.schedule!.length;
+        if (need === 0 || (n !== undefined && need < n)) continue;
+        const costHub = airportCost(g, hub.id, kind, need);
+        const costDest = airportCost(g, c.a.id, kind, need);
+        if (costHub === null || costDest === null) continue;
+        const fares = faresFor(state, test, draft, testPlane!, st, true);
+        const route = { ...draft, ticketPrices: fares, activeTicketPrices: fares };
+        const planned: PlannedRoute = { route, isNew: true, startMonth: g.startMonth };
+        let forecast = NaN;
+        try {
+          forecast = routeForecast(state, planned)?.weeklyProfit ?? NaN;
+        } catch {
+          forecast = NaN;
+        }
+        const cost = costHub + costDest + (plane ? 0 : priceOf(type));
+        if (g.capital - cost - (plane ? 0 : reserve) < 0) continue;
+        if (st.needPositiveForecast && !(forecast > 0)) continue;
+        const better = !best || (st.pick === 'forecast' || st.trips === 'fit' ? forecast > best.forecast : false);
+        if (better) best = { a: c.a, km: c.km, pop: c.pop, forecast, route, cost, type };
       }
-      const cost = costHub + costDest + (plane ? 0 : priceOf(type!));
-      if (g.capital - cost - (plane ? 0 : reserve) < 0) continue;
-      if (st.needPositiveForecast && !(forecast > 0)) continue;
-      const better = !best || (st.pick === 'forecast' || st.trips === 'fit' ? forecast > best.forecast : false);
-      if (better) best = { a: c.a, km: c.km, pop: c.pop, forecast, route, cost };
+      if (st.pick !== 'forecast' && best) break;
     }
-    if (st.pick !== 'forecast' && best) break;
+    return best;
+  };
+
+  // Je Typ die beste Strecke; dann `popular`: beliebtestes Ziel, bei Gleichstand höhere Rendite; sonst höchste Rendite.
+  // Rendite = Prognose je Woche ÷ Kosten (Flugzeug, Slots, Verwaltung): Ein Spieler mit knapper Kasse vergleicht Typen
+  // nach dem Gewinn je eingesetztem Dollar (Paket T1; nach der Prognose allein kauft er teure Jets und wächst langsamer).
+  const score = (o: Option) => (Number.isFinite(o.forecast) ? o.forecast / Math.max(1, o.cost) : -Infinity);
+  let best: Option | undefined;
+  for (const t of tryTypes) {
+    const o = evaluate(t);
+    if (!o) continue;
+    const better = !best
+      || (st.pick === 'forecast'
+        ? score(o) > score(best)
+        : o.pop > best.pop || (o.pop === best.pop && score(o) > score(best)));
+    if (better) best = o;
   }
   if (!best) return packed ? openRoute(g, s, st, hub, rng, log, events, true) : false;
   if (st.pick === 'forecast' && !(best.forecast > 0) && !plane) return false;
+  const type = best.type;
+  const kind = slotKindOf(type);
 
   // Kaufen und eröffnen.
-  if (!plane) plane = buyPlane(g, type!, st.style);
+  if (!plane) plane = buyPlane(g, type, st.style);
   const need = best.route.schedule!.length;
   prepareAirport(g, hub.id, kind, need);
   prepareAirport(g, best.a.id, kind, need);
   const route: SimulatedRoute = { ...best.route, aircraft: plane.registration, openedOffset: g.month };
   g.routes = [...g.routes, route];
-  log.set(route.id, { pair: `${hub.id}-${best.a.id}`, type: type!.id, opened: g.month, forecast: best.forecast, results: [], loads: [], pop: best.pop, km: best.km });
-  events.push(`${ym(g.month)} eröffnet ${hub.id}-${best.a.id} (${type!.type}, ${need}×/Wo, Prognose ${Math.round(best.forecast)} $/Wo, Kasse ${Math.round(g.capital / 1e6)} Mio.)`);
+  log.set(route.id, { pair: `${hub.id}-${best.a.id}`, type: type.id, opened: g.month, forecast: best.forecast, results: [], loads: [], pop: best.pop, km: best.km });
+  events.push(`${ym(g.month)} eröffnet ${hub.id}-${best.a.id} (${type.type}, ${need}×/Wo, Prognose ${Math.round(best.forecast)} $/Wo, Kasse ${Math.round(g.capital / 1e6)} Mio.)`);
   void s;
   return true;
 }

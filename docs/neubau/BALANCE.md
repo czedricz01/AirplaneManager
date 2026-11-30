@@ -1116,3 +1116,26 @@ Bericht: `balance/R1-rechenzeit.md`. O108 = A (E126). Keine Rechnung geändert; 
 Skript (gebündelt), ein Spiel ab 1960, 24 Hard-KI: 1972 1,73 s statt 10,85 s je Monat; 1985 2,11 s, 1989 2,29 s
 (1 741 KI-Flugzeuge). Ziel aus O108 (etwa 3 s bis 1990) erreicht. Die Zeit wächst jetzt etwa linear mit der KI-Flotte
 (1,3–1,4 ms je Flugzeug und Monat). Fund 93 und Fund 53 damit erledigt. Im Browser nicht gemessen.
+
+## Paket T1: Typ-Wahl der Test-Strategien (30.11.2026)
+
+Bericht: `balance/T1-typwahl.md`. Nur das Test-Werkzeug geändert (`fit` in `src/balance/playtest.ts`, E127); keine
+Rechnung des Spiels. 177 Spiele alt und neu, kein Fehler; Strategien ohne `fit` auf das Byte gleich.
+
+### Fund 95: „standard“ 2025 leidet an Geldmangel, nicht am Typ → Info
+
+Erster Kauf 32–33 Mio. $ von 38 Mio. $ Kasse (FRA–LHR), danach nur L-410 (19 Sitze). Ziele sind europäische
+Großstädte, keine fernen Metropolen (Fund 79 vermutete das). Mit `fit` +3,5 → +6,6 Mio. $ (Easy). Grenze der
+Test-Strategie.
+
+### Fund 96: „vorsichtig“ 1970 wächst auch mit `fit` nicht über etwa 50 Strecken → Info
+
+Kasse am Ende 240–254 Mio. $ ungenutzt. Ursache: nur die 8 beliebtesten unbedienten Ziele werden geprüft; ohne
+positive Prognose dort kein Kauf. Grenze der Test-Strategie (Fund 76), nicht der Typ.
+
+### Fund 97: Bessere Typ-Wahl hebt gute Strategien 1995 stark, Hard-Band 1995 und 1970 hält → Info
+
+1995 Easy / Normal / Hard: optimierer 431 → 710 / 281 → 486 / 136 → 239, luxus 263 → 460 / 168 → 222 / 105 → 124,
+lcc-best-pack 377 → 556 / 165 → 346 / 115 → 194 Mio. $. Hard ÷ Easy guter Strategien 1995 27–42 % (vorher 28–40 %),
+1970 38 % (gleich), 2025 53–62 % (vorher 50–60 %). Keine Pleite guter Strategien, tiefste Kasse auf Hard ≥ 1,6 Mio. $.
+Schwächer: vorsichtig-pack 1995 Easy 354 → 281 (kauft auch Großraum, schlecht zu packen), luxus 1970 Easy 59 → 48.
