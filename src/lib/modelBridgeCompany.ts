@@ -412,7 +412,7 @@ export const reportMonth = (r: Pick<MonthlyReport, 'year' | 'month'>): number =>
 
 const NO_COSTS: MonthlyCosts = {
   fuel: 0, crew: 0, landingFees: 0, passengerFees: 0, catering: 0, airportUpkeep: 0, aircraftUpkeep: 0, depreciation: 0,
-  aircraftTrades: 0, marketing: 0, charter: 0, crisisResponses: 0, interest: 0, damages: 0, airportIncome: 0, subsidy: 0, total: 0,
+  aircraftTrades: 0, marketing: 0, charter: 0, crisisResponses: 0, interest: 0, damages: 0, airportIncome: 0, subsidy: 0, profitLevy: 0, total: 0,
 };
 
 /**
@@ -562,6 +562,7 @@ export function appReport(report: MonthReport, ctx: AppReportContext): MonthlyRe
       damages: c.damages,
       hubIncome: c.airportIncome,
       subsidy: c.subsidy,
+      profitLevy: c.profitLevy,
     },
     reputation: report.reputation.reputation,
     morale: ctx.morale,

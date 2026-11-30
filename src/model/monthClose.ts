@@ -2933,6 +2933,8 @@ function costsOf(o: CompanyOperations, company: CompanyState, fleet: FleetValueR
     events: { charter: o.charter, crisisResponses: company.ledger.crisisResponses, interest: o.interest, damages: o.damages },
     ownerFeeIncome: o.ownerFeeIncome,
     subsidy: subsidyIncome(month, company.inputs.subsidized ?? false),
+    // 5.16a (E137): nur der Spieler zahlt die Gewinnabgabe.
+    profitLevy: company.agent ? undefined : { revenue: o.revenue, difficulty: company.inputs.difficulty },
   });
 }
 

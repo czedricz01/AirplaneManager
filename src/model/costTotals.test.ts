@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { aircraftList } from '../data/aircraft';
 import { airportUpkeepParts, slotRent, type AirportHoldings } from './airportCosts';
 import { atCost } from './basics';
-import { START_YEAR, WEEKS_PER_MONTH, type AircraftClass, type CabinClass } from './constants';
+import { PROFIT_LEVY, START_YEAR, WEEKS_PER_MONTH, type AircraftClass, type CabinClass, type Difficulty } from './constants';
 import {
   aircraftShare,
   campaignCost,
@@ -19,6 +19,7 @@ import {
   fixedWeeklyCostParts,
   monthlyCosts,
   monthlyResult,
+  profitLevy,
   routeBlockHours,
   routePassengerCost,
   routeResult,
@@ -432,5 +433,69 @@ describe('Abschnitt 5.8 / 5.16 Posten der Kosten je Fluggast', () => {
     close(transfer.fees, 0.5 * 9 + 0.5 * 7 + 0.5 * 1.2);
     close(transfer.ffp, 0.4);
     close(transfer.total, 2 + transfer.fees + 0.4);
+  });
+});
+
+describe('Abschnitt 5.16a Gewinnabgabe (E137)', () => {
+  const R = 10_000_000;
+  const levels: Difficulty[] = ['Easy', 'Normal', 'Hard'];
+
+  it('5.16a: keine Abgabe bei Verlust, ohne Erlös und bis zur freien Marge', () => {
+    for (const d of levels) {
+      assert.equal(profitLevy(R, -1e6, d), 0);
+      assert.equal(profitLevy(0, 1e6, d), 0);
+      assert.equal(profitLevy(R, PROFIT_LEVY[d].free * R, d), 0);
+    }
+  });
+
+  it('5.16a: Satz steigt gerade bis maxRate; Fläche darunter (Hard, Marge 31 %)', () => {
+    const { free, maxRate, ramp } = PROFIT_LEVY.Hard;
+    const x = 0.31 - free;
+    close(profitLevy(R, 0.31 * R, 'Hard'), (maxRate * ramp / 2 + maxRate * (x - ramp)) * R);
+    const small = ramp / 2;
+    close(profitLevy(R, (free + small) * R, 'Hard'), (maxRate * small * small) / (2 * ramp) * R);
+  });
+
+  it('5.16a: stetig an der Knickstelle und Ergebnis nach Abgabe steigt immer (mindestens 1 − maxRate je Dollar)', () => {
+    for (const d of levels) {
+      const { free, maxRate, ramp } = PROFIT_LEVY[d];
+      const at = (free + ramp) * R;
+      close(profitLevy(R, at - 1, d), profitLevy(R, at + 1, d), 2);
+      let prev = -Infinity;
+      for (let m = -0.2; m <= 0.9; m += 0.01) {
+        const kept = m * R - profitLevy(R, m * R, d);
+        assert.ok(kept > prev);
+        const next = (m + 0.01) * R;
+        assert.ok(next - profitLevy(R, next, d) - kept >= (1 - maxRate) * 0.01 * R - 1);
+        prev = kept;
+      }
+    }
+  });
+
+  it('5.16a: Easy zahlt weniger als Normal, Normal weniger als Hard', () => {
+    for (const m of [0.12, 0.2, 0.3, 0.5]) {
+      assert.ok(profitLevy(R, m * R, 'Easy') <= profitLevy(R, m * R, 'Normal'));
+      assert.ok(profitLevy(R, m * R, 'Normal') < profitLevy(R, m * R, 'Hard'));
+    }
+  });
+
+  it('5.16a: monthlyCosts bucht die Abgabe in total; Grundlage ohne Abschreibung und Geschäfte; ohne Angabe (KI) 0', () => {
+    const input: MonthlyCostsInput = {
+      routes: [{ fuel: 100_000, crew: 20_000, landing: 30_000, passengers: parts(5_000, 10_000, 0) }],
+      airportUpkeep: [],
+      aircraftUpkeep: [50_000],
+      fleetValue: { depreciation: -300_000, trades: -100_000, total: -400_000 },
+      campaigns: [],
+      ffpBase: 0,
+      events: { charter: 0, crisisResponses: 0, interest: 0, damages: 0 },
+      ownerFeeIncome: [],
+    };
+    const rival = monthlyCosts(input);
+    assert.equal(rival.profitLevy, 0);
+    const player = monthlyCosts({ ...input, profitLevy: { revenue: 2_000_000, difficulty: 'Hard' } });
+    const basis = 2_000_000 - (rival.total - rival.depreciation - rival.aircraftTrades);
+    close(player.profitLevy, profitLevy(2_000_000, basis, 'Hard'));
+    assert.ok(player.profitLevy > 0);
+    close(player.total, rival.total + player.profitLevy);
   });
 });

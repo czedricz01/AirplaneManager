@@ -125,6 +125,7 @@ import {
   RIVAL_CONTEST_MAX_HUB_KM,
   RIVAL_CONTEST_MIN_ROUTE_MONTHS,
   RIVAL_CONTEST_PAIRS,
+  RIVAL_FILL_BELOW,
   RIVAL_STRENGTH,
   RIVAL_SUBSIDY_ENABLED,
   SALE_TO_LIQUIDATION_MONTHS,
@@ -1146,8 +1147,10 @@ export function showRivalNews(kind: RivalNewsKind, touchesPlayerAirport: boolean
  *
  * @param weeklyFrequency Umläufe je Woche (Abflüge je Ende).
  * @param blockMinutesOneWay Blockzeit einer Richtung (`blockMinutes`).
+ * @param dayOffsetMinutes Verschiebung je Tag (E138): Minuten, die frühere Strecken desselben Flugzeugs am Tag belegen;
+ *   so fliegt eine Zweitstrecke nach der ersten. 0 = wie bisher.
  */
-export function rivalSchedule(weeklyFrequency: number, blockMinutesOneWay: number): RouteSchedule {
+export function rivalSchedule(weeklyFrequency: number, blockMinutesOneWay: number, dayOffsetMinutes = 0): RouteSchedule {
   const n = Math.max(0, Math.round(weeklyFrequency));
   const cycle = 2 * (blockMinutesOneWay + RIVAL_TURN_MINUTES);
   const fromDepartures: number[] = [];
@@ -1155,7 +1158,7 @@ export function rivalSchedule(weeklyFrequency: number, blockMinutesOneWay: numbe
   for (let i = 0; i < n; i++) {
     const day = Math.floor((i * 7) / n);
     const nthOfDay = i - Math.ceil((day * n) / 7);
-    const out = Math.round(day * 1440 + RIVAL_FIRST_DEPARTURE_MINUTE + nthOfDay * cycle) % MINUTES_PER_WEEK;
+    const out = Math.round(day * 1440 + RIVAL_FIRST_DEPARTURE_MINUTE + dayOffsetMinutes + nthOfDay * cycle) % MINUTES_PER_WEEK;
     fromDepartures.push(out);
     toDepartures.push(Math.round(out + blockMinutesOneWay + RIVAL_TURN_MINUTES) % MINUTES_PER_WEEK);
   }
@@ -1836,16 +1839,18 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     const index = modernizationCandidate(views, X);
     const old = index >= 0 ? aircraft[index] : undefined;
     const route = old && routes.find((r) => r.aircraftId === old.id);
+    // Alle Strecken des Flugzeugs (Zweitstrecken, E138) müssen zum neuen Typ passen.
+    const planeRoutes = old ? routes.filter((r) => r.aircraftId === old.id) : [];
     if (old && route) {
       const km = kmOf(route);
+      const longest = Math.max(...planeRoutes.map(kmOf));
       const candidateId = `${company.id}-candidate`;
       const options: PurchaseOption[] = catalog.map((t) => {
         const fits =
           t.class === old.aircraftClass &&
           isOnMarket(t, next) &&
-          t.maxRange >= km &&
-          runwayFits(t.icaoCode, airports[route.from].maxIcaoCode) &&
-          runwayFits(t.icaoCode, airports[route.to].maxIcaoCode);
+          t.maxRange >= longest &&
+          planeRoutes.every((r) => runwayFits(t.icaoCode, airports[r.from].maxIcaoCode) && runwayFits(t.icaoCode, airports[r.to].maxIcaoCode));
         if (!fits) return { ...t, runwayOk: false, inRange: false, price: 0, expectedProfit: 0 };
         const candidate = rivalAircraft(personality, t, next, candidateId);
         const swapped: CompanyState = {
@@ -1939,6 +1944,29 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
     const slotCost = withRoute(current(), plane, found.hub, found.target, found.plan.weeklyFrequency, {}, planId, 0).slotCost;
     if (!mayOpenRoute(found.plan, agent.strength, rng(ctx.seed, X, 'open', `${company.id}|${plane.id}`), cash, slotCost, reserve)) continue;
     openRoute(plane, found.hub, found.target, found.plan.weeklyFrequency, found.fareRatios);
+  }
+
+  // 6b Zweitstrecken (E138): Flugzeuge, die fliegen, aber weniger als `RIVAL_FILL_BELOW` der Woche belegt sind, planen
+  // eine weitere Strecke in der freien Zeit (dieselbe Planung wie 6, mit den belegten Minuten); das am wenigsten belegte
+  // zuerst, höchstens `fillPerMonth`. Eröffnet wird nur mit erwartetem Gewinn und Kasse für Slots und Reserve.
+  const fillLimit = RIVAL_STRENGTH[agent.strength].fillPerMonth;
+  if (fillLimit > 0) {
+    const spare = aircraft
+      .filter((p) => routes.some((r) => r.aircraftId === p.id))
+      .map((p) => ({ plane: p, busy: busyMinutesOf(p, routes) }))
+      .filter((x) => x.busy < RIVAL_FILL_BELOW * MINUTES_PER_WEEK)
+      .sort((a, b) => a.busy - b.busy || (a.plane.id < b.plane.id ? -1 : a.plane.id > b.plane.id ? 1 : 0))
+      .slice(0, fillLimit);
+    for (const { plane } of spare) {
+      const found = planOpening(plane, current(), `fill|${plane.id}`);
+      if (!found) continue;
+      const free = weeklyTripCapacity(aircraftTripMinutes(found.km, plane.cruiseSpeed, plane.aircraftClass, plane.quickTurn), busyMinutesOf(plane, routes));
+      const f = Math.min(found.plan.weeklyFrequency, free);
+      if (f < 1) continue;
+      const slotCost = withRoute(current(), plane, found.hub, found.target, f, {}, planId, 0).slotCost;
+      if (!mayOpenRoute(found.plan, agent.strength, rng(ctx.seed, X, 'open', `${company.id}|fill|${plane.id}`), cash, slotCost, reserve)) continue;
+      openRoute(plane, found.hub, found.target, f, found.fareRatios);
+    }
   }
 
   // 7 growth (7.11, 7.13): Kauf mit Strecke, neues Drehkreuz.
@@ -2115,7 +2143,14 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       holdings[id] = { ...h, desks };
     }
   }
-  routes = routes.map((r) => ({ ...r, schedule: rivalSchedule(r.departuresPerWeek / 2, blockMinutes(kmOf(r), planeOf(r.aircraftId).cruiseSpeed)) }));
+  // Fahrpläne (F43); Strecken desselben Flugzeugs nacheinander am Tag (E138).
+  const usedPerDay = new Map<string, number>();
+  routes = routes.map((r) => {
+    const block = blockMinutes(kmOf(r), planeOf(r.aircraftId).cruiseSpeed);
+    const offset = usedPerDay.get(r.aircraftId) ?? 0;
+    usedPerDay.set(r.aircraftId, offset + ((r.departuresPerWeek / 2) * 2 * (block + RIVAL_TURN_MINUTES)) / 7);
+    return { ...r, schedule: rivalSchedule(r.departuresPerWeek / 2, block, offset) };
+  });
 
   // 8 dividend (7.13): nach allen Buchungen der KI.
   const costHistory = [...agent.costHistory, ctx.costsTotal].slice(-DIVIDEND_COST_WINDOW);
