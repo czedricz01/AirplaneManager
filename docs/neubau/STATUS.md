@@ -1,12 +1,23 @@
 # Status
 
-**Kern des Neubaus ohne offene Frage; offen ist O106 (Hard-KI messen).** Mögliche nächste Pakete (nicht Kern des Neubaus): (1) Spieltest im Browser
-durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5). (2) Typ-Wahl der Test-Strategien verbessern (Fund 76,
-79). (3) Rechenzeit mit 24 KI (Fund 53, E121). (4) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben
-beim Erzeugen erhalten). (5) Spielstände in der Cloud testen. (6) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH,
-Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03 statt 1,05 sicherer ins Band (luxus 30 %, Fund 90).
+**Kern des Neubaus ohne offene Frage; offen sind O107 (Hard 1995 knapp unter dem Band) und O108 (Rechenzeit mit 24
+Hard-KI).** Mögliche nächste Pakete (nicht Kern des Neubaus): (1) Rechenzeit der KI-Planung (O108 = A, Fund 93; früher
+Fund 53, E121). (2) Spieltest im Browser durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5 und der
+Hard-KI). (3) Typ-Wahl der Test-Strategien verbessern (Fund 76, 79). (4) Deutsche Ortsnamen in
+`src/data/airportsRows.ts` (Fund 55; Namen bleiben beim Erzeugen erhalten). (5) Spielstände in der Cloud testen.
+(6) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03
+statt 1,05 (Fund 90; nach Fund 92 nicht mehr nötig, 1970 jetzt 38 %).
 
-Offen: O106 (Hard-KI nach E120–E123: Spieltest-Matrix, Langlauf B7.8, Rechenzeit 24 KI; Empfehlung A = messen).
+Offen: O107 (Empfehlung A = Band aus E106 auf etwa 25–50 % von Easy), O108 (Empfehlung A = Paket Rechenzeit).
+
+Stand: 30.11.2026 · O106 im Chat entschieden: A (E124). Messung Hard-KI (`balance/O106-bericht.md`, Funde 91–93),
+kein Code geändert. Spieltest-Matrix (40 Spiele, Spieler und KI je gleich, kein Fehler, keine Pleite): Hard ÷ Easy
+1995 28–40 % (optimierer 31, vorsichtig-pack 28 %; D4 mit alter KI 38–45 %; Firmenwert 40–53 %) → O107; 1970 38 %
+(D5 30–34 %), 2025 50–60 % (wie D4). Ursache für 1995 mit dem Stand vor E120 nachgerechnet. Langlauf 21 ok ·
+0 Abweichung · 33 Info; B7.8 jetzt Easy 1 626 < Normal 2 992 < Hard 4 483 Mio. $ (Fund 89 erledigt). Rechenzeit
+24 Hard-KI ab 1960 im Skript 1969 10,8 s, 1972 16,8 s je Monat (24 Normal-KI 5,5 s) → O108. Im Browser nicht geprüft.
+
+Offen aus diesem Stand: O107, O108.
 
 Stand: 30.11.2026 · Wunsch im Chat (kein Paket, E123): KI zielt auf Gewinn je Monat, nicht auf den Spieler. Kein
 Vorzug mehr für Paare des Spielers; Hard prüft eingeführte Paare aller anderen Gesellschaften (Spieler und KI gleich,

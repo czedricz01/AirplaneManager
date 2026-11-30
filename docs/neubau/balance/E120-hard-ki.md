@@ -78,6 +78,8 @@ Rechenzeit im Skript (3 Prozesse gleichzeitig, Monat nach 4 Jahren): 6 Hard-KI 0
 
 ## 4. Nicht gemessen (offen, O106)
 
+Nachgeholt am 30.11.2026 (O106 = A, E124): `O106-bericht.md`, Auswertung oben.
+
 - Spieltest-Matrix (Spieler Hard **und** KI Hard gekoppelt, `scripts/playtest-matrix.ts`) gegen das Band aus E106
   („Hard etwa 30–50 % von Easy“). Gegen die neue KI liegt Hard vermutlich darunter.
 - Langlauf B7.8 (Hard nur gegen Hard) mit den neuen Werten.
