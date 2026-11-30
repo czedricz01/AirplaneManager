@@ -1827,7 +1827,7 @@ Alles je Gesellschaft und Flughafen, je Woche. Mieten sind Flughafen-Gebühren u
   `maxRate × ramp / 2 + maxRate × (x − ramp)`; `x ≤ 0`, kein Erlös oder `basis ≤ 0` → 0. Der Grenzsatz steigt gerade
   von 0 auf `maxRate`; je Dollar mehr Ergebnis bleiben mindestens `1 − maxRate`.
 - Werte `PROFIT_LEVY` (free / maxRate / ramp): Easy 15 % / 0,40 / 25 Pkt. · Normal 10 % / 0,55 / 20 Pkt. ·
-  Hard 5 % / 0,70 / 15 Pkt.
+  Hard 8 % / 0,60 / 15 Pkt. (O114, E139)
 - Zeile „Excess profit tax“ in `monthlyCosts.profitLevy` (in `total`), zahlungswirksam. Nur der Spieler; die KI zahlt
   nie (wie E87). Der Planer zeigt sie nicht (sie gilt für die ganze Gesellschaft, nicht je Strecke).
 - Regeln (Tests, `src/model/costTotals.test.ts`): 0 bei Verlust und bis `free`; stetig; Ergebnis nach Abgabe steigt
