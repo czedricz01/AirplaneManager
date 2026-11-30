@@ -1831,7 +1831,9 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
         };
       });
       const pick = pickPurchaseType(options, next);
-      if (pick >= 0) {
+      // Hard kauft nur, was nach Kapitalkosten Gewinn erwartet (E120).
+      const paysBack = pick >= 0 && profitAfterCapital(options[pick].expectedProfit, options[pick].price) > 0;
+      if (pick >= 0 && (paysBack || !RIVAL_STRENGTH[agent.strength].buyNeedsCapitalReturn)) {
         const plane = rivalAircraft(personality, catalog[pick], next, newId('a'));
         const f = Math.min(found.plan.weeklyFrequency, rivalMaxRotations(found.km, plane.cruiseSpeed, plane.aircraftClass, 0, plane.quickTurn));
         const price = options[pick].price;

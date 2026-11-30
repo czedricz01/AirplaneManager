@@ -1762,6 +1762,11 @@ export interface RivalStrengthDef {
   readonly actionsPerMonth: number;
   /** Wahrscheinlichkeit, auch ohne erwarteten Gewinn > 0 zu eröffnen (Easy: jeder 2. Versuch). 7.9. */
   readonly openWithoutProfitChance: number;
+  /**
+   * Kauft nur, wenn der gewählte Typ auf der gefundenen Strecke nach Kapitalkosten Gewinn erwartet
+   * (`profitAfterCapital` > 0, E81). Ohne diese Prüfung reicht ein erwarteter Gewinn vor Kapitalkosten. 7.11, E120.
+   */
+  readonly buyNeedsCapitalReturn: boolean;
 }
 
 /** KI-Stärken (früher `src/lib/aiSimulation.ts`, entfernt in 5.2b). Startwerte (3.9). SPEZIFIKATION 7.3. */
@@ -1775,6 +1780,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     fineTuneChance: 0,
     actionsPerMonth: 1,
     openWithoutProfitChance: 0.5,
+    buyNeedsCapitalReturn: false,
   },
   normal: {
     startCash1960: 80_000_000,
@@ -1785,6 +1791,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     fineTuneChance: 0.5,
     actionsPerMonth: 1,
     openWithoutProfitChance: 0,
+    buyNeedsCapitalReturn: false,
   },
   hard: {
     startCash1960: 120_000_000,
@@ -1795,6 +1802,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     fineTuneChance: 1,
     actionsPerMonth: 2,
     openWithoutProfitChance: 0,
+    buyNeedsCapitalReturn: false,
   },
 };
 
