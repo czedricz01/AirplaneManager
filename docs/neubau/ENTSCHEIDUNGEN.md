@@ -370,7 +370,7 @@ O107 und O108 aus der Messung zu O106 (`balance/O106-bericht.md`, Abschnitt 4; F
 | Nr. | Frage | Wege | Antwort |
 |---|---|---|---|
 | O107 | Mit der Hard-KI (E120–E123) bringt Hard 1995 (FRA) nur 28–40 % des Easy-Ergebnisses guter Strategien (optimierer 31 %, vorsichtig-pack 28 %; D4 mit alter KI 38–45 %). Firmenwert 40–53 %. 1970 (38 %) und 2025 (50–60 %) im Band. Keine Pleite, alle guten Strategien im Plus. | A (Empfehlung): Band aus E106 neu fassen: Hard etwa 25–50 % von Easy (die Hard-KI ist gewollt ein echter Gegner). B: Kosten-Faktor Hard ab 1985 1,1 → 1,05 (hebt 1995 um etwa 6–7 Prozentpunkte, 2025 luxus dann über 60 %). C: Konkurrenz enger (`RIVAL_CONTEST_MAX_HUB_KM` 400 oder `RIVAL_CONTEST_PAIRS` 2). | |
-| O108 | PLATZHALTER_O108_ZEILE | | |
+| O108 | Mit 24 Hard-KI ab 1960 dauert ein Monat im Skript 1969 etwa 11 s, 1972 etwa 17 s (24 Normal-KI 3,3 / 5,5 s; Browser geschätzt 0,6-mal so lang), Tendenz steigend. 80 % der Zeit in der KI-Planung (`marketContext`, `bestFareRatio`). | A (Empfehlung): nächstes Paket „Rechenzeit der KI-Planung“: gleiche Ergebnisse schneller (Zwischenspeicher je Monat und Paar), Ziel etwa 3 s je Monat mit 24 Hard-KI bis 1990; Balance byte-gleich. B: Oberfläche begrenzt Hard auf 12 KI oder zeigt einen Hinweis beim Spielstart. C: Hard-KI kleiner halten (weniger Käufe, Planung seltener); ändert die Balance. | |
 
 Kurzform der Verweise: **1.2 W4** = `bestand/2-nachfrage.md`, Abschnitt W4.
 

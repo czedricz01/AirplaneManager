@@ -1079,3 +1079,31 @@ Hard; D4 Hard +25 / +14 / −9,1). Hard ÷ Easy 34 % und 30 % (D4: 28 / 23 %; Fi
 5 Prozentpunkte weniger Kosten heben das Verhältnis um 6–7 Prozentpunkte. luxus liegt am unteren Rand von E106; die
 Startwerte streuen stark (luxus Hard 24 gegen 12 Mio. $).
 
+## Messung O106: Hard-KI nach E120–E123 (30.11.2026)
+
+Bericht: `balance/O106-bericht.md` (Auswertung oben). O106 = A (E124). Kein Code geändert. Spieltest-Matrix 40 Spiele
+(Easy und Hard, Spieler und KI je gleich), kein Fehler, keine Pleite; Langlauf **21 ok · 0 Abweichung · 33 Info**.
+
+### Fund 91: Hard 1995 mit Hard-KI knapp unter dem Band → Frage O107
+
+1995 ab FRA (Mittel zweier Startwerte): optimierer +431 / +136, luxus +264 / +105, vorsichtig +175 / +64,
+vorsichtig-pack +354 / +99 Mio. $ (Easy / Hard), lcc-best-pack +338 / +112 (nur Startwert 1). Hard ÷ Easy 31 / 40 / 37 /
+28 / 33 % (D4 mit alter KI: optimierer 38, luxus 45, vorsichtig 42 %); Firmenwert 40–53 %. Ursache ist die Hard-KI
+(Stand vor E120 nachgerechnet: optimierer Startwert 1 170 statt 119). Startwert 1 mit zwei KI-Drehkreuzen nahe FRA
+trifft es härter als Startwert 2. Easy gleich wie D4. Tiefste Kasse guter Strategien auf Hard 2,8–5,4 Mio. $.
+
+### Fund 92: 1970 und 2025 im Band; B7.8 jetzt Easy < Normal < Hard → Info
+
+1970 ab DUS: Hard ÷ Easy optimierer 38 %, luxus 38 % (D5: 34 / 30 %), Firmenwert 45 / 42 % (D5: 46 / 44 %). Das
+Ergebnis steigt nur mit Startwert 2, der Firmenwert sinkt dort leicht; die Hard-KI hilft dem Spieler nicht. 2025 gleich
+wie D4 (50 / 60 %). Langlauf: Median Gründer nach 40 Jahren Easy 1 626 < Normal 2 992 < **Hard 4 483** Mio. $ (D4: Hard
+2 483); 120 Flugzeuge je Hard-Gründer (D4: 85). Fund 89 („Hard unter Normal“) ist damit erledigt. Easy und Normal gleich
+wie D4.
+
+### Fund 93: Rechenzeit mit 24 Hard-KI wächst stark → Frage O108
+
+Skript, ein Spiel ab 1960: 24 Hard-KI 1,2 s je Monat (1960), 10,8 s (1969), 16,8 s (1972, 1 239 KI-Flugzeuge); 24
+Normal-KI 1972 5,5 s, 6 Hard-KI 3,7 s. Im Browser geschätzt etwa 0,6-mal so lang. 80 % der Zeit liegt in der
+KI-Planung (`rivalMonth`), vor allem Marktrechnung (`marketContext`) und bester Preis (`bestFareRatio`) bei der
+Streckenplanung.
+
