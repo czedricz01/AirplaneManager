@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
 /**
@@ -102,9 +103,19 @@ function serverTime(row: { updated_at?: string } | null | undefined): number | u
 
 // --- cloud helpers ---------------------------------------------------------
 
+let cloudClient: SupabaseClient | null = supabase;
+
+/**
+ * Tests only: puts a stand-in for the Supabase client in place (null = no cloud
+ * project). The game itself always uses the client from supabase.ts.
+ */
+export function setSaveClientForTests(client: SupabaseClient | null): void {
+  cloudClient = client;
+}
+
 /** True when a signed-in session can actually reach the database. */
 function cloudFor(scope: SaveScope) {
-  return supabase && scope ? supabase : null;
+  return cloudClient && scope ? cloudClient : null;
 }
 
 function toMeta(row: { slot_id: string; name: string; updated_at: string }): SaveMetadata {
@@ -141,8 +152,13 @@ export async function listSaves(scope: SaveScope): Promise<{ saves: SaveMetadata
   }
   for (const meta of local) {
     const existing = merged.get(meta.id);
-    // A local copy only wins if it is genuinely newer, or was never uploaded.
-    if (!existing || meta.timestamp > existing.timestamp || meta.pendingSync) {
+    // A local entry only wins if it was never uploaded. One the cloud accepted
+    // is followed by the cloud's entry: comparing `timestamp` (this device's
+    // clock) with `updated_at` (the server's) let a device whose clock ran
+    // ahead keep an old entry, with an old `cloudTime`, over a newer save made
+    // on another device. A slot missing from the cloud list stays: an empty
+    // answer is not proof that it was deleted.
+    if (!existing || meta.pendingSync) {
       merged.set(meta.id, meta);
     }
   }
@@ -156,7 +172,10 @@ function sortNewestFirst(list: SaveMetadata[]): SaveMetadata[] {
   return [...list].sort((a, b) => b.timestamp - a.timestamp);
 }
 
-/** Reads one savegame, preferring whichever copy is newer. */
+/**
+ * Reads one savegame. The cloud copy wins, except over a local save that has
+ * not been uploaded yet: that one is the player's newest work.
+ */
 export async function readSave(scope: SaveScope, slotId: string): Promise<any | null> {
   const localMeta = readLocalIndex(scope).find(s => s.id === slotId);
   const localPayload = readJson<any | null>(payloadKey(scope, slotId), null);
@@ -176,13 +195,18 @@ export async function readSave(scope: SaveScope, slotId: string): Promise<any | 
     return localPayload;
   }
 
-  const cloudTime = new Date(data.updated_at).getTime();
-  if (localPayload && localMeta && localMeta.timestamp > cloudTime) {
+  // This used to return the local copy whenever its `timestamp` (this
+  // device's clock) was later than the cloud's `updated_at` (the server's
+  // clock). A device whose clock ran ahead then loaded an outdated local copy
+  // over the newer cloud save, from another device or from a save whose local
+  // mirror did not fit into the browser storage.
+  if (localPayload && localMeta?.pendingSync) {
     return localPayload;
   }
 
   // Keep the local mirror in step so the next offline start has the right state.
-  writeJson(payloadKey(scope, slotId), data.payload);
+  // One that does not fit any more is removed rather than left outdated.
+  if (!writeJson(payloadKey(scope, slotId), data.payload)) removeKey(payloadKey(scope, slotId));
   return data.payload;
 }
 
@@ -236,7 +260,10 @@ export async function writeSave(
   const meta: SaveMetadata = { id: slotId, name, timestamp, cloudTime: serverTime(stored) ?? timestamp };
   upsertLocalMeta(scope, meta);
   if (!storedLocally) {
-    // The cloud copy is safe even though the browser refused the mirror.
+    // The cloud copy is safe even though the browser refused the mirror. The
+    // mirror of an earlier save of this slot is now outdated: it goes, so
+    // that nothing can load it in place of the cloud copy.
+    removeKey(payloadKey(scope, slotId));
     console.warn('[saves] local mirror could not be written (storage full?)');
   }
   return { meta, cloudOk: true };

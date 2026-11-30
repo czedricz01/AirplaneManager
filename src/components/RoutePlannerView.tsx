@@ -9,6 +9,7 @@ import { RouteConfigOverlay } from './RouteConfigOverlay';
 import { InfoTooltip, GLOSSARY } from './InfoTooltip';
 import { RoutePlannerProvider, usePlanner, type PlannerUiState } from './routePlanner/RoutePlannerContext';
 import type { PlannerSelection } from './routePlanner/plannerState';
+import { setupBlocker } from './routePlanner/plannerState';
 import { CabinConfigDialogs } from './routePlanner/CabinConfigDialogs';
 import { AircraftImage } from './AircraftImage';
 import { loadAircraftImagesMap } from '../lib/imageUtils';
@@ -796,6 +797,12 @@ function RoutePlannerInner({
   const originAvail = infraAvailability(selectedOrigin?.level ?? 0, pricing.month);
   const destAvail = infraAvailability(selectedDest?.level ?? 0, pricing.month);
   const destMgtLvl = selectedDest ? (mgt[selectedDest.id]?.level || 0) : 0;
+  const setupBlock = setupBlocker({
+    originId: selectedOrigin?.id ?? null,
+    selectedReg: selectedAircraft ? selectedReg : null,
+    destId: selectedDest?.id ?? null,
+    destManagementLevel: destMgtLvl,
+  });
 
   // Rents, desk load and fees at both ends as the month close books them (model 5.10, 2.6.3): every saved route
   // plus the one being planned, without its saved version when it is being edited.
@@ -1697,7 +1704,7 @@ function RoutePlannerInner({
                  const isActive = step === s.id;
                  const isCompleted = step > s.id;
                  const isAllowed = s.id === 1 ||
-                   (s.id === 2 && selectedOrigin && selectedAircraft && selectedDest && destMgtLvl >= 1) ||
+                   (s.id === 2 && setupBlock === null) ||
                    (s.id === 3 && selectedOrigin && selectedAircraft && selectedDest && schedule.length > 0) ||
                    (s.id === 4 && selectedOrigin && selectedAircraft && selectedDest && schedule.length > 0 && Object.keys(classConfigs).length > 0);
                  
@@ -2248,17 +2255,19 @@ function RoutePlannerInner({
 
           {/* Step 1 Snug Footer Action Bar. The step buttons are flatter on a
               phone held sideways (short:py-2), where height is scarce. */}
-          <div className="p-4 bar:p-2 short:p-2 tiny:p-1.5 mt-3 bar:mt-2 short:mt-2 tiny:mt-1 border border-line bg-surface flex shrink-0 rounded-sm w-full">
+          <div className="p-4 bar:p-2 short:p-2 tiny:p-1.5 mt-3 bar:mt-2 short:mt-2 tiny:mt-1 border border-line bg-surface flex flex-col gap-2 bar:gap-1 short:gap-1 shrink-0 rounded-sm w-full">
              <div className="flex gap-4 w-full">
                 <button onClick={onClose} className="flex-1 py-4 bar:py-2.5 short:py-2 tiny:py-1.5 tiny:text-xs border border-rule text-muted font-semibold text-sm py-4 px-6 rounded-sm hover:text-ink hover:bg-raised transition-all">Cancel</button>
-                <button 
-                  disabled={!selectedOrigin || !selectedAircraft || !selectedDest || (destMgtLvl < 1)}
-                  onClick={() => setStep(2)} 
+                <button
+                  disabled={setupBlock !== null}
+                  onClick={() => setStep(2)}
                   className="flex-[2] py-4 bar:py-2.5 short:py-2 tiny:py-1.5 tiny:text-xs bg-accent text-on-accent font-semibold text-sm hover:bg-ink hover:scale-[1.01] transition-all disabled:opacity-50 disabled:cursor-not-allowed font-sans flex items-center justify-center gap-2"
                 >
                   Next Step: Timetable <ChevronRight size={16} />
                 </button>
              </div>
+             {/* Without a reason beside it, the dimmed button looked broken (Fund 106). */}
+             {setupBlock && <p role="status" className="text-2xs text-muted text-right">{setupBlock}</p>}
           </div>
         </div>
       )}

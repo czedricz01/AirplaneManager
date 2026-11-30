@@ -83,3 +83,31 @@ test('2019 local traffic matches the known order of magnitude', () => {
   assert.ok(at('DXB', 1960) < 20);
   assert.equal(at('KBP', 2024), 0);
 });
+
+/**
+ * Basel-Mulhouse stood in the game three times (EAP, BSL, MLH) and Verona twice (VRN, VVR), each split into
+ * shares of one city's traffic (Z5). One airport, one entry: no two airports at the same place.
+ */
+test('no two airports sit at the same place', () => {
+  const doubles: string[] = [];
+  for (let i = 0; i < rawAirports.length; i++) {
+    for (let j = i + 1; j < rawAirports.length; j++) {
+      const [a, b] = [rawAirports[i], rawAirports[j]];
+      const km = 111 * Math.hypot(a.coords[0] - b.coords[0], (a.coords[1] - b.coords[1]) * Math.cos((a.coords[0] * Math.PI) / 180));
+      if (km < 1) doubles.push(`${a.id}/${b.id}`);
+    }
+  }
+  assert.deepEqual(doubles, []);
+});
+
+test('Basel and Verona keep their whole traffic in one entry each (Z5)', () => {
+  const at = (id: string) => {
+    const s = rawAirports.find((a) => a.id === id)!.stats!;
+    const i = (2019 - STATS_BASE_YEAR) * 2;
+    return s[i] + s[i + 1];
+  };
+  // Thousand origin/destination passengers 2019: EuroAirport ≈ 9.1 million, Verona ≈ 4.0 million, 1 % transfer.
+  assert.ok(Math.abs(at('BSL') - 9_009) < 5);
+  assert.ok(Math.abs(at('VRN') - 3_960) < 5);
+  for (const id of ['EAP', 'MLH', 'VVR']) assert.equal(rawAirports.some((a) => a.id === id), false, id);
+});

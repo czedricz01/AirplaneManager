@@ -7,6 +7,7 @@ import {
   createGameSystems,
   ensureFreeOption,
   FREE_OPTION_ID,
+  airlineIdentity,
   type GameDecision
 } from './gameState';
 import { continentOf, regionOf } from './geoUtils';
@@ -68,4 +69,10 @@ test('a decision always has an answer that costs nothing', () => {
   const ids = ensureFreeOption(clash).options.map(o => o.id);
   assert.equal(new Set(ids).size, 2);
   assert.ok(ids[1].startsWith(FREE_OPTION_ID));
+});
+
+test('empty name and code start the game with the placeholders (Fund 107)', () => {
+  assert.deepEqual(airlineIdentity('', ''), { name: 'Neo Airlines', code: 'NX' });
+  assert.deepEqual(airlineIdentity('  ', ' '), { name: 'Neo Airlines', code: 'NX' });
+  assert.deepEqual(airlineIdentity('Hansa Air', 'HX'), { name: 'Hansa Air', code: 'HX' });
 });

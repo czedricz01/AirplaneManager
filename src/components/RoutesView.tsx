@@ -372,8 +372,8 @@ function RoutesViewImpl({
             <Th sortable={false}>Time index<InfoTooltip size={11} {...GLOSSARY.timeClass} /></Th>
             <Th sortable onClick={() => toggleSort('aircraft')}>Aircraft {getSortIcon('aircraft')}</Th>
             <Th sortable onClick={() => toggleSort('weeklyFlights')}>Flights / wk {getSortIcon('weeklyFlights')}</Th>
-            <Th sortable onClick={() => toggleSort('paxPerWeek')}>Pax / wk {getSortIcon('paxPerWeek')}</Th>
-            <Th sortable={false} title="Economy / Premium / Business / First">Load %</Th>
+            <Th sortable title="Passengers per week expected this month, as the month close counts them; the monthly report shows last month" onClick={() => toggleSort('paxPerWeek')}>Pax / wk {getSortIcon('paxPerWeek')}</Th>
+            <Th sortable={false} title="Expected this month, Economy / Premium / Business / First; the monthly report shows last month">Load %</Th>
             <Th sortable={false} title="Fares you set, Economy / Premium / Business / First; a change applies from next month">Price</Th>
             <Th sortable className="pr-3 text-right" title="Expected result this month: the month close's own calculation at this month's fares" onClick={() => toggleSort('forecast')}>Forecast / Month {getSortIcon('forecast')}</Th>
             <Th sortable className="pr-4 text-right" title="Result of the last closed month" onClick={() => toggleSort('profit')}>Last month {getSortIcon('profit')}</Th>

@@ -121,7 +121,8 @@ import {
   type GameSystems,
   type RouteCancellation,
   type ScenarioState,
-  type ChronicleEntry
+  type ChronicleEntry,
+  airlineIdentity
 } from "./lib/gameState";
 import { capMessages, nextMessageId, reserveMessageIds, createWelcomeMessage } from "./lib/messages";
 import { SaveLoadOverlay } from "./components/SaveLoadOverlay";
@@ -1525,6 +1526,10 @@ export default function App() {
     const hub = chosen?.hub ?? selectedHub;
     const start = chosen?.startOffset ?? startDateOffset;
     const gameDifficulty = chosen?.difficulty ?? difficulty;
+    // Empty name and code fields start the game with their placeholders, the same in every view (Fund 107).
+    const identity = airlineIdentity(airlineName, airlineCode);
+    setAirlineName(identity.name);
+    setAirlineCode(identity.code);
     const rivalCount = chosen?.rivals.count ?? aiAirlinesCount;
     const rivalDifficulty = chosen?.rivals.difficulty ?? aiDifficulty;
     // The chosen tier in dollars of 1960, at the start month's prices (6.13); a scenario brings its own cash.
@@ -1588,7 +1593,7 @@ export default function App() {
     // founded by the model's rules (7.7) on it.
     const world = newWorldState(newWorldSeed());
     const founded = foundStartRivals({
-      month: start, startMonth: start, airlineCode, brandingColor: systems.branding.color, selectedHub: hub,
+      month: start, startMonth: start, airlineCode: identity.code, brandingColor: systems.branding.color, selectedHub: hub,
       difficulty: gameDifficulty, aiDifficulty: rivalDifficulty, aiAirlinesCount: rivalCount,
       capital: initialCapital, monthlyCapex: [], fleet: startFleet, routes: [], airportManagement: startManagement,
       reputation: START_REPUTATION, profitStreak: 0, staff: systems.staff, marketing: systems.marketing, eventChoices: {},
