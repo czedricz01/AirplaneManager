@@ -989,10 +989,10 @@ die Märkte ab Platz 30 nur noch 30–60 % so groß wie vorher.
 +3,5 / +0,2 / −1,3 statt +17 / +10 / +6,1: Die Strategie nimmt die beliebtesten Ziele nach Stadtgröße, jetzt oft
 ferne Metropolen, für die ihr Flugzeug nicht passt. Schwäche der Test-Strategie.
 
-### Fund 80: Doppelte Flughäfen in den Daten → eigene Aufgabe
+### Fund 80: Doppelte Flughäfen in den Daten → erledigt (Paket Z5, E129)
 
 Basel-Mulhouse dreimal (EAP, BSL, MLH), Verona zweimal (VRN, VVR). Verkehr verteilt (EAP 50 %, BSL 30 %, MLH 20 %;
-VVR klein). Streichen der Doppel ändert Spielstände.
+VVR klein). Streichen der Doppel ändert Spielstände. Gestrichen in Paket Z5 (`balance/Z5-doppelte-flughaefen.md`).
 
 ### Fund 81: Städte mit mehreren Spiel-Flughäfen → Info
 
@@ -1139,3 +1139,65 @@ positive Prognose dort kein Kauf. Grenze der Test-Strategie (Fund 76), nicht der
 lcc-best-pack 377 → 556 / 165 → 346 / 115 → 194 Mio. $. Hard ÷ Easy guter Strategien 1995 27–42 % (vorher 28–40 %),
 1970 38 % (gleich), 2025 53–62 % (vorher 50–60 %). Keine Pleite guter Strategien, tiefste Kasse auf Hard ≥ 1,6 Mio. $.
 Schwächer: vorsichtig-pack 1995 Easy 354 → 281 (kauft auch Großraum, schlecht zu packen), luxus 1970 Easy 59 → 48.
+
+### Fund 98: Basel als Start-Drehkreuz deutlich stärker → Info
+
+Nach Z5 hat BSL den Verkehr der ganzen Anlage (vorher 30 %). Drehkreuz Basel, optimierer 1995–1999 Normal: +25 →
++88 Mio. $ im letzten Jahr; FRA optimierer +451 → +466 (FRA–BSL lohnt sich jetzt). `balance/Z5-doppelte-flughaefen.md`.
+
+### Fund 99: Kuwait (KWI) mit falschen Koordinaten → O111
+
+KWI liegt 3,75 km neben Dubai (`src/data/airportsRows.ts:125`; richtig etwa 29,23 / 47,97). FRA–KWI dadurch etwa
+4 850 statt 4 020 km.
+
+### Fund 100: Spielstände mit 24 KI groß, Browser-Kopie passt ab etwa 9 Spieljahren nicht → O109
+
+5,7 MB nach 10, 8,8 MB nach 30 Jahren; Grenze des Browser-Speichers etwa 5 MB. Für Supabase kein Problem.
+`balance/Z4-cloud-spielstaende.md`.
+
+### Fund 101: Lokale Kopie gewann bei vorgehender Geräte-Uhr → behoben (E130)
+
+Zusammen mit vollem Browser-Speicher wurde ein veralteter Spielstand geladen. Behoben in `src/lib/cloudSaves.ts`.
+
+### Fund 102: Zwei Geräte gleichzeitig online überschreiben sich ohne Warnung → O110
+
+Der Fall „ein Gerät offline, eins online“ ist sicher (eigene Kopie).
+
+### Fund 103: Speichern und Laden hingen bei stehender Verbindung → behoben (E130)
+
+Zeitlimit 60 s (`src/lib/supabase.ts:72`), danach gilt die Anfrage als „offline“.
+
+### Fund 104: `updated_at` beim ersten Speichern von der Geräte-Uhr, Supabase-Prüfhinweise → O113
+
+Trigger nur bei `update`; Prüfhinweise: `auth.uid()` je Zeile neu ausgewertet, Schutz vor geleakten Passwörtern aus.
+
+### Fund 105: Mit 24 Hard-KI ab Mitte/Ende 1988 kein Speichern mehr → O109
+
+Spielstand 07/1988 5,2 Mio. Zeichen, 80 % davon `rivals`; jedes Speichern meldet „Saving failed“. gzip etwa 5-mal
+kleiner. `balance/Z26-browser-test.md`.
+
+### Fund 106: Planer sperrte „Next Step: Timetable“ ohne Grund → behoben (E131)
+
+Grund steht jetzt unter dem Knopf (`setupBlocker` in `src/components/routePlanner/plannerState.ts`). Vorwahl des
+Abflugs → O112.
+
+### Fund 107: Leerer Name und Kürzel zeigten in jeder Ansicht etwas anderes → behoben (E131)
+
+Start mit „Neo Airlines“ / „NX“ (`airlineIdentity` in `src/lib/gameState.ts`).
+
+### Fund 108: Vier Stellen zeigen ohne Erklärung verschiedene Zahlen (alle richtig) → O112
+
+Planer „All your routes“, Bericht „Per route“, Strecken-Liste (Erwartung) gegen Bericht (Vormonat), „Set best fares“
+gegen „Auto adjust fares“. Tooltips in der Strecken-Liste ergänzt.
+
+### Fund 109: Normal Mode schlägt Aalborg als Drehkreuz vor, Hub-Wahl ohne Suche → O112
+
+### Fund 110: Monatsabschluss mit 24 Hard-KI 1989–1990 2,5–2,6 s, mit Rückweg 3–3,6 s, ohne Hinweis → O112
+
+Browser je KI-Flugzeug etwa so schnell wie das Skript (bis 1980 ± 10 %, danach 2–18 % langsamer); R1-Schätzung
+(0,6-mal) zu günstig. 84 % der Zeit im Modell. Kein Speicherleck (23 → 91 MB).
+
+### Fund 111: Kleinere Punkte der Bedienung → O112
+
+Ruf sinkt ohne Erklärung, +/−-Knöpfe im Kaufdialog ohne Namen für Bildschirmleser, Slot-Knöpfe im Planer klein,
+Zeitung öffnet sich jeden Monat.
