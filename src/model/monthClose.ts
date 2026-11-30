@@ -85,6 +85,7 @@ import {
 import {
   marketFares,
   monthlyRevenue,
+  routeFare,
   routeFares,
   routeRevenue,
   transferRevenueShare,
@@ -151,6 +152,16 @@ import {
   noFlyAppeal,
   offerAppeal,
   rampFactor,
+  splitPassengers,
+  directOfferFare,
+  offerAppealFactors,
+  appealProductOf,
+  offerPriceFactor,
+  routePassengers,
+  weeklySeatsTotal,
+  type OfferAppealInput,
+  type OfferRoute,
+  type SplitOffer,
 } from './marketSplit';
 import {
   advanceResearch,
@@ -591,6 +602,36 @@ function runningCampaigns(inputs: CompanyInputs, month: number): Campaign[] {
   return inputs.campaigns.filter((c) => month <= c.endMonth);
 }
 
+/** Faktoren einer Gesellschaft für die Anziehung ihrer Angebote im Monat (3.9), unabhängig von Paar und Klasse. */
+interface OfferFactors {
+  readonly month: number;
+  readonly eff: ReturnType<typeof researchEffects>;
+  readonly campaigns: readonly Campaign[];
+  readonly frequentFlyerFactor: number;
+  readonly crisisResponseFactor: number;
+  readonly difficultyFactor: number;
+}
+
+/**
+ * `OfferFactors` einmal je Eingaben und Monat (Eingaben werden nie verändert, nur ersetzt). Viele Aufteilungen im
+ * selben Monat sehen dieselben Eingaben (Planer, bester Preis; Rechenzeit, O108).
+ */
+const offerFactorsCache = new WeakMap<CompanyInputs, OfferFactors>();
+function offerFactorsOf(inputs: CompanyInputs, X: number): OfferFactors {
+  const known = offerFactorsCache.get(inputs);
+  if (known && known.month === X) return known;
+  const factors: OfferFactors = {
+    month: X,
+    eff: researchEffects(inputs.completedResearch),
+    campaigns: runningCampaigns(inputs, X),
+    frequentFlyerFactor: frequentFlyerFactor(inputs.ffpMonthsRunning),
+    crisisResponseFactor: activeCrisisResponseFactor(inputs.recoveryEvents.map(historicalEvent), X),
+    difficultyFactor: difficultyFactor(inputs.difficulty),
+  };
+  offerFactorsCache.set(inputs, factors);
+  return factors;
+}
+
 /** Werbe-Faktor einer Region (3.9.5). */
 function regionAdvertising(campaigns: readonly Campaign[], region: WorldRegion): number {
   const tiers = campaigns.filter((c) => c.regions.length === 0 || c.regions.includes(region)).map((c) => c.tier);
@@ -678,6 +719,35 @@ function transferConnections(
             .filter((p) => (p.plane.seats[c] ?? 0) > 0)
             .map((p) => ({ satisfaction: p.satisfaction[c] ?? 0, seatsPerWeek: (p.plane.seats[c] ?? 0) * p.route.departuresPerWeek })),
         ) as number;
+      // Je Ende einmal: Teilstrecken zum Drehkreuz (Reihenfolge wie `atHub`), Anschlusszeiten, Flugzeit, Sitze und
+      // Satisfaction je Klasse; vorher je Paar neu gefiltert und gerechnet (Rechenzeit, O108).
+      const legsTo = new Map<string, PreparedRoute[]>();
+      for (const p of atHub) {
+        const end = p.route.from === H ? p.route.to : p.route.from;
+        if (p.pair !== pairKey(end, H)) continue;
+        const list = legsTo.get(end);
+        if (list) list.push(p);
+        else legsTo.set(end, [p]);
+      }
+      const perEnd = new Map<string, { legs: PreparedRoute[]; timing: ReturnType<typeof timing>; minutes: number; seats: Record<CabinClass, number>; sat: Map<CabinClass, number> }>();
+      const endOf = (E: string) => {
+        let e = perEnd.get(E);
+        if (!e) {
+          const legs = legsTo.get(E) ?? [];
+          e = { legs, timing: timing(legs, E), minutes: meanMinutes(legs), seats: seatsOf(legs), sat: new Map() };
+          perEnd.set(E, e);
+        }
+        return e;
+      };
+      const satOf = (E: string, c: CabinClass) => {
+        const e = endOf(E);
+        let v = e.sat.get(c);
+        if (v === undefined) {
+          v = legSatisfaction(e.legs, c);
+          e.sat.set(c, v);
+        }
+        return v;
+      };
       for (let i = 0; i < ends.length; i++) {
         for (let j = i + 1; j < ends.length; j++) {
           const O = ends[i];
@@ -685,12 +755,14 @@ function transferConnections(
           const pair = pairKey(O, D);
           if (served.has(pair)) continue;
           if (onlyPairs && !onlyPairs.has(pair)) continue;
-          const legOH = atHub.filter((p) => p.pair === pairKey(O, H));
-          const legHD = atHub.filter((p) => p.pair === pairKey(H, D));
-          const oh = timing(legOH, O);
-          const hd = timing(legHD, D);
-          const minutesOH = meanMinutes(legOH);
-          const minutesHD = meanMinutes(legHD);
+          const endO = endOf(O);
+          const endD = endOf(D);
+          const legOH = endO.legs;
+          const legHD = endD.legs;
+          const oh = endO.timing;
+          const hd = endD.timing;
+          const minutesOH = endO.minutes;
+          const minutesHD = endD.minutes;
           const kmOriginDestination = distanceKm(state.airports[O].coords, state.airports[D].coords);
           const figures = transferOffer({
             kmOriginHub: legOH[0].km,
@@ -703,10 +775,10 @@ function transferConnections(
           });
           if (!figures) continue;
           const satisfaction: Partial<Record<CabinClass, number>> = {};
-          for (const c of transferClasses(seatsOf(legOH), seatsOf(legHD))) {
+          for (const c of transferClasses(endO.seats, endD.seats)) {
             satisfaction[c] = connectionOfferSatisfaction([
-              { offerSatisfaction: legSatisfaction(legOH, c), blockMinutes: minutesOH },
-              { offerSatisfaction: legSatisfaction(legHD, c), blockMinutes: minutesHD },
+              { offerSatisfaction: satOf(O, c), blockMinutes: minutesOH },
+              { offerSatisfaction: satOf(D, c), blockMinutes: minutesHD },
             ]) as number;
           }
           if (Object.keys(satisfaction).length === 0) continue;
@@ -732,8 +804,60 @@ function transferConnections(
   return result;
 }
 
+/**
+ * Flugzeuge einer Gesellschaft nach Id. Einmal je Flotte (die Liste wird nie verändert, nur ersetzt): Planer-Rechnungen
+ * bauen viele Spielstände mit derselben Flotte (Rechenzeit, O108).
+ */
+const planesByIdCache = new WeakMap<readonly AircraftState[], ReadonlyMap<string, AircraftState>>();
+function planesById(aircraft: readonly AircraftState[]): ReadonlyMap<string, AircraftState> {
+  let planes = planesByIdCache.get(aircraft);
+  if (!planes) {
+    planes = new Map(aircraft.map((p) => [p.id, p]));
+    planesByIdCache.set(aircraft, planes);
+  }
+  return planes;
+}
+
+/** `fleetCommonalityFactors` einmal je Flotte (Listen werden nie verändert, nur ersetzt; Rechenzeit, O108). */
+const commonalityCache = new WeakMap<readonly AircraftState[], number[]>();
+function commonalityOf(aircraft: readonly AircraftState[]): number[] {
+  let factors = commonalityCache.get(aircraft);
+  if (!factors) {
+    factors = fleetCommonalityFactors(aircraft);
+    commonalityCache.set(aircraft, factors);
+  }
+  return factors;
+}
+
+/**
+ * Flotten des zuletzt vollständig und fehlerfrei geprüften Spielstands (`checkState`) und zu jeder Flugzeug-Id die
+ * Stelle ihrer Gesellschaft. Sind es dieselben Listen, gibt es kein Flugzeug doppelt; weicht nur eine Liste ab (Planung
+ * einer KI mit einem Kauf-Kandidaten), genügt der Blick auf diese. Sonst und bei jedem Fund die volle Prüfung: gleiche
+ * Fehler in gleicher Reihenfolge (Rechenzeit, O108).
+ */
+let checkedFleets: readonly (readonly AircraftState[])[] = [];
+let checkedOwner = new Map<string, number>();
+function fleetsKnownUnique(companies: readonly CompanyState[]): boolean {
+  if (companies.length !== checkedFleets.length) return false;
+  let changed = -1;
+  for (let i = 0; i < companies.length; i++) {
+    if (companies[i].aircraft === checkedFleets[i]) continue;
+    if (changed >= 0) return false;
+    changed = i;
+  }
+  if (changed < 0) return true;
+  const fleet = companies[changed].aircraft;
+  if (planesById(fleet).size !== fleet.length) return false;
+  for (const p of fleet) {
+    const owner = checkedOwner.get(p.id);
+    if (owner !== undefined && owner !== changed) return false;
+  }
+  return true;
+}
+
 /** Prüft den Spielstand auf Fehler, die die Rechnung falsch machen würden. */
 function checkState(state: ModelState): void {
+  const fleetsKnown = fleetsKnownUnique(state.companies);
   const companyIds = new Set<string>();
   const planeIds = new Set<string>();
   let staffModels = 0;
@@ -741,20 +865,25 @@ function checkState(state: ModelState): void {
     if (companyIds.has(c.id)) throw new Error(`closeMonth: Gesellschaft ${c.id} doppelt`);
     companyIds.add(c.id);
     if (c.inputs.staffModel) staffModels++;
-    const own = new Set<string>();
-    for (const p of c.aircraft) {
-      if (planeIds.has(p.id)) throw new Error(`closeMonth: Flugzeug ${p.id} doppelt`);
-      planeIds.add(p.id);
-      own.add(p.id);
+    if (!fleetsKnown) {
+      for (const p of c.aircraft) {
+        if (planeIds.has(p.id)) throw new Error(`closeMonth: Flugzeug ${p.id} doppelt`);
+        planeIds.add(p.id);
+      }
     }
+    const own = c.routes.length > 0 ? planesById(c.aircraft) : undefined;
     for (const r of c.routes) {
-      if (!own.has(r.aircraftId)) throw new Error(`closeMonth: Strecke ${r.id} ohne Flugzeug`);
+      if (!own?.has(r.aircraftId)) throw new Error(`closeMonth: Strecke ${r.id} ohne Flugzeug`);
       if (!state.airports[r.from] || !state.airports[r.to]) throw new Error(`closeMonth: Strecke ${r.id} mit unbekanntem Flughafen`);
       if (r.from === r.to) throw new Error(`closeMonth: Strecke ${r.id} ohne zweites Ende`);
       if (!(r.departuresPerWeek > 0)) throw new Error(`closeMonth: Strecke ${r.id} ohne Abflüge`);
     }
   }
   if (staffModels > 1) throw new Error('closeMonth: höchstens eine Gesellschaft mit Personal-Modell');
+  if (!fleetsKnown) {
+    checkedFleets = state.companies.map((c) => c.aircraft);
+    checkedOwner = new Map(state.companies.flatMap((c, i) => c.aircraft.map((p) => [p.id, i] as const)));
+  }
 }
 
 /**
@@ -764,9 +893,19 @@ function checkState(state: ModelState): void {
  * Ohne Umsteiger (Paket 3.8c). SPEZIFIKATION 8.0, 8.1.
  */
 export function monthOperations(state: ModelState): Readonly<Record<string, CompanyOperations>> {
+  const known = monthOperationsCache.get(state);
+  if (known) return known;
   const { companies, figuresByCompany, landingAt, transferFlowsByCompany } = operationsCore(state, {});
-  return companyOperations(state, companies, figuresByCompany, landingAt, transferFlowsByCompany);
+  const result = companyOperations(state, companies, figuresByCompany, landingAt, transferFlowsByCompany);
+  monthOperationsCache.set(state, result);
+  return result;
 }
+
+/**
+ * Ergebnis von `monthOperations` je Spielstand (Spielstände werden nie verändert, nur ersetzt). Abschluss und
+ * Oberfläche (`playerTransferHubs`) rechnen denselben Spielstand sonst zweimal (Rechenzeit, O108).
+ */
+const monthOperationsCache = new WeakMap<ModelState, Readonly<Record<string, CompanyOperations>>>();
 
 /** Fluggäste je Woche eines Paars (O–D) aus der Rechnung des Abschlusses (3.11, 3.13). */
 export interface PairPassengers {
@@ -857,25 +996,35 @@ interface MarketContext {
  * belegte Slots (Abflüge der Klasse, halb an jedem Ende) und Sitze aller eigenen Abflüge für die Schalter-Last.
  */
 function groundSides(company: CompanyState): (airportId: string, cls: AircraftClass) => GroundSide {
-  const planes = new Map(company.aircraft.map((p) => [p.id, p]));
-  const departures = new Map<string, number>();
-  const departingSeats = new Map<string, number>();
-  for (const r of company.routes) {
-    const p = planes.get(r.aircraftId) as AircraftState;
-    for (const end of [r.from, r.to]) {
-      const key = `${end}|${p.aircraftClass}`;
-      departures.set(key, (departures.get(key) ?? 0) + r.departuresPerWeek / 2);
-      departingSeats.set(end, (departingSeats.get(end) ?? 0) + (totalSeats(p.seats) * r.departuresPerWeek) / 2);
+  const planes = planesById(company.aircraft);
+  // Je Flughafen erst, wenn er gefragt wird (Planer-Rechnungen fragen nur wenige; Rechenzeit, O108). Die Summen laufen
+  // in der Reihenfolge der Strecken wie über alle Flughäfen auf einmal.
+  const atAirport = new Map<string, { departures: Map<AircraftClass, number>; departingSeats: number }>();
+  const sumsAt = (airportId: string) => {
+    let sums = atAirport.get(airportId);
+    if (!sums) {
+      const departures = new Map<AircraftClass, number>();
+      let departingSeats: number | undefined;
+      for (const r of company.routes) {
+        if (r.from !== airportId && r.to !== airportId) continue;
+        const p = planes.get(r.aircraftId) as AircraftState;
+        departures.set(p.aircraftClass, (departures.get(p.aircraftClass) ?? 0) + r.departuresPerWeek / 2);
+        departingSeats = (departingSeats ?? 0) + (totalSeats(p.seats) * r.departuresPerWeek) / 2;
+      }
+      sums = { departures, departingSeats: departingSeats ?? 0 };
+      atAirport.set(airportId, sums);
     }
-  }
+    return sums;
+  };
   return (airportId, cls) => {
     const h = company.airports[airportId] ?? EMPTY_HOLDING;
+    const sums = sumsAt(airportId);
     return {
       lounge: h.facilities.includes('vipLounge'),
       stands: h.stands[cls] ?? 0,
-      occupiedSlots: departures.get(`${airportId}|${cls}`) ?? 0,
+      occupiedSlots: sums.departures.get(cls) ?? 0,
       desks: h.desks,
-      departingSeatsPerWeek: departingSeats.get(airportId) ?? 0,
+      departingSeatsPerWeek: sums.departingSeats,
     };
   };
 }
@@ -1015,6 +1164,14 @@ export function routeSatisfactionDetail(state: ModelState, companyId: string, ro
 }
 
 /**
+ * Vorbereitete Strecke je Strecken-Objekt, wenn der Spielstand keine Störungen hat (Planer-Rechnungen). Gilt nur für
+ * dieselbe Gesellschaft (Objekt), denselben Monat und dieselben Flughäfen; Gesellschaften, Strecken und Flughäfen werden
+ * nie verändert, nur ersetzt. Fremde Strecken im Planer-Spielstand sind dieselben Objekte (`plannerOther`), daher
+ * werden sie einmal je Monat vorbereitet (Rechenzeit, O108).
+ */
+const preparedCache = new WeakMap<RouteState, { company: CompanyState; X: number; airports: ModelState['airports']; prepared: PreparedRoute }>();
+
+/**
  * Vorbereitung von Schritt 2 (siehe `monthOperations`): Strecken und Umsteige-Verbindungen. Mit `scope` nur der Teil,
  * den die Planer-Rechnung braucht: Eine Strecke wird nur vorbereitet, wenn ihr Paar gebraucht wird, sie als
  * Teilstrecke einer Umsteige-Verbindung in einem gebrauchten Paar dienen kann oder (bei `scope.route`) dasselbe
@@ -1046,13 +1203,29 @@ function marketContext(state: ModelState, scope: OperationsScope): MarketContext
   const prepared: PreparedRoute[] = [];
   for (const company of companies) {
     const { inputs } = company;
-    const planes = new Map(company.aircraft.map((p) => [p.id, p]));
-    const groundSide = groundSides(company);
-    const strikeShare = strikeCancelShare(inputs.staffStrike, X);
-    const disruptions = state.disruptions.map((d) => ({ ...d, charter: d.charter === true && inputs.charter }));
+    // Erst bei der ersten gebrauchten Strecke vorbereiten: Planer-Rechnungen brauchen von den meisten Gesellschaften
+    // keine Strecke (Rechenzeit, O108).
+    let shared: {
+      planes: ReadonlyMap<string, AircraftState>;
+      groundSide: ReturnType<typeof groundSides>;
+      strikeShare: number;
+      disruptions: ModelState['disruptions'][number][];
+    } | undefined;
 
     for (const route of company.routes) {
       if (!wanted(company, route)) continue;
+      const known = state.disruptions.length === 0 ? preparedCache.get(route) : undefined;
+      if (known && known.company === company && known.X === X && known.airports === state.airports) {
+        prepared.push(known.prepared);
+        continue;
+      }
+      shared ??= {
+        planes: planesById(company.aircraft),
+        groundSide: groundSides(company),
+        strikeShare: strikeCancelShare(inputs.staffStrike, X),
+        disruptions: state.disruptions.map((d) => ({ ...d, charter: d.charter === true && inputs.charter })),
+      };
+      const { planes, groundSide, strikeShare, disruptions } = shared;
       const plane = planes.get(route.aircraftId) as AircraftState;
       const A = state.airports[route.from];
       const B = state.airports[route.to];
@@ -1071,7 +1244,7 @@ function marketContext(state: ModelState, scope: OperationsScope): MarketContext
         const b = breakdown[c];
         if (b) sat[c] = b.satisfaction;
       }
-      prepared.push({
+      const entry: PreparedRoute = {
         company,
         route,
         plane,
@@ -1082,7 +1255,9 @@ function marketContext(state: ModelState, scope: OperationsScope): MarketContext
         offeredSeats,
         satisfaction: sat,
         fares: routeFares(route.fareRatios, marketFares(km, X)),
-      });
+      };
+      if (state.disruptions.length === 0) preparedCache.set(route, { company, X, airports: state.airports, prepared: entry });
+      prepared.push(entry);
     }
   }
 
@@ -1169,6 +1344,131 @@ export function pairMarket(state: ModelState, idA: string, idB: string): PairMar
   };
 }
 
+
+/**
+ * Zwischenspeicher für viele Aufteilungen desselben Paars, bei denen sich nur die Strecken der Gesellschaft `changing`
+ * ändern (Suche nach dem besten Preis, 4.10): Die Angebote der anderen Gesellschaften und die Umsteige-Verbindungen
+ * werden einmal gerechnet (Rechenzeit, O108). Mit `distributeOnly` werden die Fluggäste nur auf deren Strecken verteilt.
+ */
+interface SplitReuse {
+  readonly changing: string;
+  readonly offers: Map<string, SplitOffer | null>;
+  readonly distributeOnly?: string;
+}
+
+/** Direktangebot einer Gesellschaft in Klasse `c`; keins ohne Sitze. */
+function directOfferFor(X: number, basics: PairBasics, own: readonly PreparedRoute[], companyId: string, c: CabinClass): SplitOffer | null {
+  const base = directOfferBase(X, basics, own, companyId, c);
+  return base && directOfferFrom(base, basics, c, base.routes);
+}
+
+/** Teile eines Direktangebots, die nicht von den Preisen abhängen (`directOfferBase`). */
+interface DirectOfferBase {
+  readonly id: string;
+  readonly seats: number;
+  /** Strecken des Angebots für `directOffer`, in der Reihenfolge von `own`. */
+  readonly routes: readonly OfferRoute[];
+  readonly appeal: Omit<OfferAppealInput, 'frequency' | 'fare' | 'blockMinutes'>;
+  /** Abflüge je Richtung und Flugzeit aus `directOffer`; hängen nicht von den Preisen ab. */
+  readonly frequency: number;
+  readonly blockMinutes: number;
+  readonly ramp: number;
+}
+
+/** Feste Teile des Direktangebots einer Gesellschaft in Klasse `c`; keins ohne Sitze. */
+function directOfferBase(X: number, basics: PairBasics, own: readonly PreparedRoute[], companyId: string, c: CabinClass): DirectOfferBase | null {
+  const { A, B, mf, reference } = basics;
+  const seats = sum(own.map((p) => p.offeredSeats[c]));
+  if (!(seats > 0)) return null;
+  const company = own[0].company;
+  const routes: OfferRoute[] = own.map((p) => ({
+    id: p.route.id,
+    seatsPerFlight: p.plane.seats,
+    departuresPerWeek: p.route.departuresPerWeek,
+    fare: p.fares,
+    blockMinutes: p.minutes,
+  }));
+  const offerSat = directOfferSatisfaction(
+    own.map((p) => ({ satisfaction: p.satisfaction[c] ?? 0, seatsPerWeek: (p.plane.seats[c] ?? 0) * p.route.departuresPerWeek })),
+  ) as number;
+  const factors = offerFactorsOf(company.inputs, X);
+  const { eff, campaigns } = factors;
+  const ageMonths = Math.max(...own.map((p) => p.route.ageMonths));
+  const offer = directOffer(routes, mf);
+  return {
+    id: companyId,
+    seats,
+    routes,
+    frequency: offer.frequency,
+    blockMinutes: offer.blockMinutes,
+    appeal: {
+      marketFare: mf[c],
+      satisfactionFactor: satisfactionFactor(offerSat),
+      referenceBlockMinutes: reference,
+      reputation: company.reputation,
+      ageMonths,
+      advertisingFactor: advertisingFactor(regionAdvertising(campaigns, A.region), regionAdvertising(campaigns, B.region)),
+      frequentFlyerFactor: factors.frequentFlyerFactor,
+      researchDemandFactor: eff.demandFactor,
+      crisisResponseFactor: factors.crisisResponseFactor,
+      difficultyFactor: factors.difficultyFactor,
+    },
+    ramp: rampFactor(ageMonths, eff.rampBonus),
+  };
+}
+
+/** Direktangebot aus den festen Teilen und den Strecken mit ihren Preisen (3.8, 3.9). */
+function directOfferFrom(base: DirectOfferBase, basics: PairBasics, c: CabinClass, routes: readonly OfferRoute[]): SplitOffer {
+  const fare = directOfferFare(routes, basics.mf, c);
+  const appeal = offerAppeal(c, { ...base.appeal, frequency: base.frequency, fare, blockMinutes: base.blockMinutes });
+  return { id: base.id, appeal, seats: base.seats, ramp: base.ramp };
+}
+
+/**
+ * `directOfferFrom` für viele Preise derselben Strecken: Die Faktoren der Anziehung außer dem Preis-Faktor werden
+ * einmal gerechnet, je Preis nur `offerFare`, Preis-Faktor und das Produkt (gleiche Reihenfolge; Rechenzeit, O108).
+ */
+function directOfferPricer(base: DirectOfferBase, basics: PairBasics, c: CabinClass): (routes: readonly OfferRoute[]) => SplitOffer {
+  const input = { ...base.appeal, frequency: base.frequency, fare: base.appeal.marketFare, blockMinutes: base.blockMinutes };
+  const factors = offerAppealFactors(c, input);
+  // Werte in der Reihenfolge von `offerAppealProduct`; je Preis wird nur der Preis-Faktor ersetzt.
+  const values = Object.values(factors);
+  const priceAt = Object.keys(factors).indexOf('priceFactor');
+  return (routes) => {
+    const fare = directOfferFare(routes, basics.mf, c);
+    values[priceAt] = offerPriceFactor(c, { fare, marketFare: input.marketFare, satisfactionFactor: input.satisfactionFactor });
+    return { id: base.id, appeal: appealProductOf(values), seats: base.seats, ramp: base.ramp };
+  };
+}
+
+/** Angebot einer Umsteige-Verbindung in Klasse `c`; keins, wenn sie die Klasse nicht anbietet. */
+function transferOfferFor(X: number, basics: PairBasics, t: TransferConnection, c: CabinClass): SplitOffer | null {
+  const { A, B, mf, reference } = basics;
+  const sat = t.satisfaction[c];
+  if (sat === undefined) return null;
+  const { company } = t;
+  const factors = offerFactorsOf(company.inputs, X);
+  const { eff, campaigns } = factors;
+  const appeal = offerAppeal(c, {
+    frequency: t.figures.frequency,
+    fare: transferFare(mf[c]),
+    marketFare: mf[c],
+    satisfactionFactor: satisfactionFactor(sat),
+    blockMinutes: t.figures.blockMinutes,
+    referenceBlockMinutes: reference,
+    reputation: company.reputation,
+    ageMonths: t.ageMonths,
+    advertisingFactor: advertisingFactor(regionAdvertising(campaigns, A.region), regionAdvertising(campaigns, B.region)),
+    frequentFlyerFactor: factors.frequentFlyerFactor,
+    researchDemandFactor: eff.demandFactor,
+    crisisResponseFactor: factors.crisisResponseFactor,
+    difficultyFactor: factors.difficultyFactor,
+    connectionFactor: connectionFactor(hubQuality(t.hub, eff.hubQualityFactor)),
+  });
+  // Umsteiger sind im Markt nicht durch Sitze begrenzt; die Sitze verteilt `allocateTransferSeats` danach.
+  return { id: t.id, appeal, seats: Infinity, ramp: rampFactor(t.ageMonths, eff.rampBonus) };
+}
+
 /**
  * Eine Marktaufteilung je Klasse auf einem Paar (3.11, R1): alle Direktangebote und Umsteige-Verbindungen. Schreibt die
  * Direktgäste je Strecke in `passengersByRoute` und den Umsteiger-Wunsch je Verbindung in `transferWish`.
@@ -1182,81 +1482,46 @@ function splitPair(
   passengersByRoute: Map<string, Record<CabinClass, number>>,
   transferWish: Map<string, Record<CabinClass, number>>,
   basics: PairBasics = pairBasics(context, pair),
+  reuse?: SplitReuse,
 ): void {
   const { X } = context;
-  const { A, B, mf, reference, size, share } = basics;
-  for (const p of onPair) passengersByRoute.set(routeKey(p), zeroClasses());
+  const { size, share } = basics;
+  const distributed = reuse?.distributeOnly === undefined ? onPair : onPair.filter((p) => p.company.id === reuse.distributeOnly);
+  for (const p of distributed) passengersByRoute.set(routeKey(p), zeroClasses());
 
   const offerIds = [...new Set(onPair.map((p) => p.company.id))].sort();
+  const ownOf = new Map<string, PreparedRoute[]>();
+  for (const p of onPair) {
+    const list = ownOf.get(p.company.id);
+    if (list) list.push(p);
+    else ownOf.set(p.company.id, [p]);
+  }
+  /** Angebot aus dem Zwischenspeicher, wenn es sich in dieser Suche nicht ändert. */
+  const cached = (key: string, compute: () => SplitOffer | null): SplitOffer | null => {
+    if (!reuse) return compute();
+    if (reuse.offers.has(key)) return reuse.offers.get(key) as SplitOffer | null;
+    const offer = compute();
+    reuse.offers.set(key, offer);
+    return offer;
+  };
+
   for (const c of classes) {
-    const offers = [];
+    const offers: SplitOffer[] = [];
     for (const companyId of offerIds) {
-      const own = onPair.filter((p) => p.company.id === companyId);
-      const seats = sum(own.map((p) => p.offeredSeats[c]));
-      if (!(seats > 0)) continue;
-      const company = own[0].company;
-      const offer = directOffer(
-        own.map((p) => ({
-          id: p.route.id,
-          seatsPerFlight: p.plane.seats,
-          departuresPerWeek: p.route.departuresPerWeek,
-          fare: p.fares,
-          blockMinutes: p.minutes,
-        })),
-        mf,
-      );
-      const offerSat = directOfferSatisfaction(
-        own.map((p) => ({ satisfaction: p.satisfaction[c] ?? 0, seatsPerWeek: (p.plane.seats[c] ?? 0) * p.route.departuresPerWeek })),
-      ) as number;
-      const eff = researchEffects(company.inputs.completedResearch);
-      const campaigns = runningCampaigns(company.inputs, X);
-      const ageMonths = Math.max(...own.map((p) => p.route.ageMonths));
-      const appeal = offerAppeal(c, {
-        frequency: offer.frequency,
-        fare: offer.fare[c],
-        marketFare: mf[c],
-        satisfactionFactor: satisfactionFactor(offerSat),
-        blockMinutes: offer.blockMinutes,
-        referenceBlockMinutes: reference,
-        reputation: company.reputation,
-        ageMonths,
-        advertisingFactor: advertisingFactor(regionAdvertising(campaigns, A.region), regionAdvertising(campaigns, B.region)),
-        frequentFlyerFactor: frequentFlyerFactor(company.inputs.ffpMonthsRunning),
-        researchDemandFactor: eff.demandFactor,
-        crisisResponseFactor: activeCrisisResponseFactor(company.inputs.recoveryEvents.map(historicalEvent), X),
-        difficultyFactor: difficultyFactor(company.inputs.difficulty),
-      });
-      offers.push({ id: companyId, appeal, seats, ramp: rampFactor(ageMonths, eff.rampBonus) });
+      const offer =
+        reuse && companyId !== reuse.changing ? cached(`direct|${companyId}|${c}`, () => directOfferFor(X, basics, ownOf.get(companyId) as PreparedRoute[], companyId, c))
+          : directOfferFor(X, basics, ownOf.get(companyId) as PreparedRoute[], companyId, c);
+      if (offer) offers.push(offer);
     }
     for (const t of viaHub) {
-      const sat = t.satisfaction[c];
-      if (sat === undefined) continue;
-      const { company } = t;
-      const eff = researchEffects(company.inputs.completedResearch);
-      const campaigns = runningCampaigns(company.inputs, X);
-      const appeal = offerAppeal(c, {
-        frequency: t.figures.frequency,
-        fare: transferFare(mf[c]),
-        marketFare: mf[c],
-        satisfactionFactor: satisfactionFactor(sat),
-        blockMinutes: t.figures.blockMinutes,
-        referenceBlockMinutes: reference,
-        reputation: company.reputation,
-        ageMonths: t.ageMonths,
-        advertisingFactor: advertisingFactor(regionAdvertising(campaigns, A.region), regionAdvertising(campaigns, B.region)),
-        frequentFlyerFactor: frequentFlyerFactor(company.inputs.ffpMonthsRunning),
-        researchDemandFactor: eff.demandFactor,
-        crisisResponseFactor: activeCrisisResponseFactor(company.inputs.recoveryEvents.map(historicalEvent), X),
-        difficultyFactor: difficultyFactor(company.inputs.difficulty),
-        connectionFactor: connectionFactor(hubQuality(t.hub, eff.hubQualityFactor)),
-      });
-      // Umsteiger sind im Markt nicht durch Sitze begrenzt; die Sitze verteilt `allocateTransferSeats` danach.
-      offers.push({ id: t.id, appeal, seats: Infinity, ramp: rampFactor(t.ageMonths, eff.rampBonus) });
+      const offer = cached(`transfer|${t.id}|${c}`, () => transferOfferFor(X, basics, t, c));
+      if (offer) offers.push(offer);
     }
     if (offers.length === 0) continue;
     const split = marketSplit({ potential: classPotential(c, size.marketSize, share[c]), noFlyAppeal: noFlyAppeal(c), offers });
     for (const companyId of offerIds) {
-      const own = onPair.filter((p) => p.company.id === companyId);
+      if (reuse?.distributeOnly !== undefined && companyId !== reuse.distributeOnly) continue;
+      const own = ownOf.get(companyId) as PreparedRoute[];
       const seatsByRoute: Record<string, number> = {};
       for (const p of own) seatsByRoute[p.route.id] = p.offeredSeats[c];
       const perRoute = distributeToRoutes(split.passengers[companyId] ?? 0, seatsByRoute);
@@ -1470,7 +1735,7 @@ function finishOperations(
     const fuel$ = fuelPrice(X, research, hedgedFuelTable(inputs.hedgedEvents.map(historicalEvent), X)) * costF;
     const pay = payFactor(inputs.salaryPct) * costF;
     const ffpActive = inputs.ffpMonthsRunning > 0;
-    const commonality = fleetCommonalityFactors(company.aircraft);
+    const commonality = commonalityOf(company.aircraft);
     const own = prepared.filter((p) => p.company.id === company.id);
     const hoursOfPlane = new Map<string, number>();
     for (const p of own) hoursOfPlane.set(p.plane.id, (hoursOfPlane.get(p.plane.id) ?? 0) + routeBlockHours(p.minutes, p.route.departuresPerWeek));
@@ -1606,7 +1871,7 @@ function companyOperations(
     const research = inputs.completedResearch;
     const eff = researchEffects(research);
     const routes = figuresByCompany.get(company.id) as RouteFigures[];
-    const commonality = fleetCommonalityFactors(company.aircraft);
+    const commonality = commonalityOf(company.aircraft);
 
     const airportIds = Object.keys(company.airports).sort();
     const airportUpkeepList = airportIds.map((id) => {
@@ -1898,20 +2163,49 @@ export function plannerState(state: ModelState, companyId: string, routeId: stri
   const own = state.companies.find((c) => c.id === companyId);
   const target = own?.routes.find((r) => r.id === routeId);
   if (!own || !target) throw new Error(`Planer: Strecke ${companyId}/${routeId} fehlt`);
-  const pair = pairKey(target.from, target.to);
-  const ends = new Set([target.from, target.to]);
+  const { from, to } = target;
+  const pair = pairKey(from, to);
+  const atEnd = (r: RouteState) => r.from === from || r.from === to || r.to === from || r.to === to;
   const companies = state.companies.map((c) => {
+    if (c.id !== companyId) return plannerOther(c, pair);
     const routes = c.routes
-      .filter((r) =>
-        c.id === companyId ? r.aircraftId === target.aircraftId || ends.has(r.from) || ends.has(r.to) : pairKey(r.from, r.to) === pair,
-      )
+      .filter((r) => r.aircraftId === target.aircraftId || atEnd(r))
       .map((r) => {
         const next: RouteState = { ...r, fareRatios: r.nextFareRatios ?? r.fareRatios, nextFareRatios: undefined };
-        return c.id === companyId && r.id === routeId ? change(next) : next;
+        return r.id === routeId ? change(next) : next;
       });
     return { ...c, hubs: [], routes };
   });
   return { ...state, disruptions: [], companies };
+}
+
+/**
+ * Eine fremde Gesellschaft im Planer-Spielstand (`plannerState`): nur ihre Strecken auf dem Paar, Preise ab X+1, ohne
+ * Drehkreuze. Einmal je Gesellschaft und Paar gebaut und danach dasselbe Objekt (Gesellschaften werden nie verändert,
+ * nur ersetzt): Viele Planer-Rechnungen eines Monats sehen dieselben fremden Strecken, und `marketContext` bereitet sie
+ * dann nur einmal vor (Rechenzeit, O108).
+ */
+const plannerOthersCache = new WeakMap<CompanyState, { byPair: Map<string, RouteState[]>; derived: Map<string, CompanyState> }>();
+function plannerOther(c: CompanyState, pair: string): CompanyState {
+  let entry = plannerOthersCache.get(c);
+  if (!entry) {
+    const byPair = new Map<string, RouteState[]>();
+    for (const r of c.routes) {
+      const key = pairKey(r.from, r.to);
+      const list = byPair.get(key);
+      if (list) list.push(r);
+      else byPair.set(key, [r]);
+    }
+    entry = { byPair, derived: new Map() };
+    plannerOthersCache.set(c, entry);
+  }
+  let derived = entry.derived.get(pair);
+  if (!derived) {
+    const routes = (entry.byPair.get(pair) ?? []).map((r): RouteState => ({ ...r, fareRatios: r.nextFareRatios ?? r.fareRatios, nextFareRatios: undefined }));
+    derived = { ...c, hubs: [], routes };
+    entry.derived.set(pair, derived);
+  }
+  return derived;
 }
 
 /**
@@ -1954,18 +2248,51 @@ export function routeClassPassengersCurve(state: ModelState, companyId: string, 
   const viaHub = context.connectionsByPair.get(pair) ?? [];
   const index = onPair.findIndex((p) => p.company.id === companyId && p.route.id === routeId);
   const target = onPair[index];
-  const key = routeKey(target);
+  if (!target) throw new Error(`Preis-Kurve: Strecke ${companyId}/${routeId} fehlt`);
   const basics = pairBasics(context, pair);
   const targetMarketFares = marketFares(target.km, context.X);
+  // Wie `splitPair` für Klasse `c`, aber die Angebote der anderen Gesellschaften und der Umsteige-Verbindungen ändern
+  // sich mit dem Preis nicht und werden einmal gerechnet; verteilt wird nur auf die eigenen Strecken (Rechenzeit, O108).
+  const { X } = context;
+  const { size, share } = basics;
+  const own = onPair.filter((p) => p.company.id === companyId);
+  const ownIndex = own.indexOf(target);
+  const fixed: (SplitOffer | null | 'own')[] = [...new Set(onPair.map((p) => p.company.id))]
+    .sort()
+    .map((id) => (id === companyId ? 'own' : directOfferFor(X, basics, onPair.filter((p) => p.company.id === id), id, c)));
+  for (const t of viaHub) fixed.push(transferOfferFor(X, basics, t, c));
+  const potential = classPotential(c, size.marketSize, share[c]);
+  const seatsByRoute: Record<string, number> = {};
+  for (const p of own) seatsByRoute[p.route.id] = p.offeredSeats[c];
+  // Satisfaction, Sitze, Alter und Flugzeit hängen nicht vom Preis ab: nur Preis, Anziehung und Aufteilung je Punkt.
+  const ownBase = directOfferBase(X, basics, own, companyId, c);
+  const offers: SplitOffer[] = [];
+  let ownAt = -1;
+  for (const offer of fixed) {
+    if (offer === 'own') {
+      if (ownBase) ownAt = offers.push(null as unknown as SplitOffer) - 1;
+    } else if (offer) {
+      offers.push(offer);
+    }
+  }
+  // Ohne eigene Sitze hängt nichts vom Preis ab.
+  if (!ownBase) {
+    const constant = offers.length === 0 ? 0 : distributeToRoutes(0, seatsByRoute)[routeId];
+    return () => constant;
+  }
+  const priced = directOfferPricer(ownBase, basics, c);
+  // Wie `distributeToRoutes(…)[routeId]` mit der festen Sitz-Summe.
+  const seatsTotal = weeklySeatsTotal(seatsByRoute);
+  const routeSeats = seatsByRoute[routeId];
   return (fareRatio) => {
-    // Nur der Preis der Strecke ändert sich (Satisfaction, Sitze und Flugzeit hängen nicht vom Preis ab).
-    const fareRatios = { ...target.route.fareRatios, [c]: fareRatio };
-    const changed: PreparedRoute = { ...target, route: { ...target.route, fareRatios }, fares: routeFares(fareRatios, targetMarketFares) };
-    const routes = [...onPair];
-    routes[index] = changed;
-    const passengersByRoute = new Map<string, Record<CabinClass, number>>();
-    splitPair(context, pair, routes, viaHub, [c], passengersByRoute, new Map(), basics);
-    return (passengersByRoute.get(key) as Record<CabinClass, number>)[c];
+    // `directOfferFare` liest nur den Preis der Klasse `c` (wie `routeFares` mit dem neuen Preisniveau in `c`).
+    const routes = [...ownBase.routes];
+    routes[ownIndex] = { ...routes[ownIndex], fare: { [c]: routeFare(fareRatio, targetMarketFares[c]) } };
+    const now = [...offers];
+    now[ownAt] = priced(routes);
+    // Wie `marketSplit` (die Ids sind eindeutig: Gesellschaften und Verbindungen), nur die eigenen Fluggäste.
+    const passengers = splitPassengers({ potential, noFlyAppeal: noFlyAppeal(c), offers: now }).passengers[ownAt];
+    return routePassengers(passengers, routeSeats, seatsTotal);
   };
 }
 
@@ -2023,6 +2350,7 @@ export function networkPricer(state: ModelState, companyId: string): NetworkPric
     const basics = pairBasics(ctx, target.pair);
     const targetMarketFares = marketFares(target.km, ctx.X);
     const before = passengersByRoute;
+    const reuse: SplitReuse = { changing: companyId, offers: new Map() };
     return (fareRatio: number) => {
       const fareRatios = { ...target.route.fareRatios, [c]: fareRatio };
       const changed: PreparedRoute = { ...target, route: { ...target.route, fareRatios }, fares: routeFares(fareRatios, targetMarketFares) };
@@ -2030,7 +2358,7 @@ export function networkPricer(state: ModelState, companyId: string): NetworkPric
       routes[onPairIndex] = changed;
       // Nur Klasse `c` des Paars neu aufteilen; die übrigen Klassen bleiben.
       const fresh = new Map<string, Record<CabinClass, number>>();
-      splitPair(ctx, target.pair, routes, viaHub, [c], fresh, new Map(), basics);
+      splitPair(ctx, target.pair, routes, viaHub, [c], fresh, new Map(), basics, reuse);
       const passengers = new Map(before);
       for (const p of routes) {
         const key = routeKey(p);

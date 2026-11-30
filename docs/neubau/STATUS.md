@@ -1,14 +1,24 @@
 # Status
 
-**Kern des Neubaus ohne offene Frage; offen sind O107 (Hard 1995 knapp unter dem Band) und O108 (Rechenzeit mit 24
-Hard-KI).** Mögliche nächste Pakete (nicht Kern des Neubaus): (1) Rechenzeit der KI-Planung (O108 = A, Fund 93; früher
-Fund 53, E121). (2) Spieltest im Browser durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5 und der
-Hard-KI). (3) Typ-Wahl der Test-Strategien verbessern (Fund 76, 79). (4) Deutsche Ortsnamen in
-`src/data/airportsRows.ts` (Fund 55; Namen bleiben beim Erzeugen erhalten). (5) Spielstände in der Cloud testen.
-(6) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR; Fund 80). (7) Optional: Hard 1970 mit 1,03
-statt 1,05 (Fund 90; nach Fund 92 nicht mehr nötig, 1970 jetzt 38 %).
+**Kern des Neubaus ohne offene Frage; keine Frage offen.** Mögliche nächste Pakete (nicht Kern des Neubaus):
+(1) Typ-Wahl der Test-Strategien verbessern (Fund 76, 79): Spieltest-Spieler wählen Flugzeuge, die zu ihren Zielen
+passen. (2) Spieltest im Browser durch einen Menschen (Fund 76; jetzt mit den Werten aus D1–D5, der Hard-KI und der
+kürzeren Rechenzeit). (3) Deutsche Ortsnamen in `src/data/airportsRows.ts` (Fund 55; Namen bleiben beim Erzeugen
+erhalten). (4) Spielstände in der Cloud testen. (5) Doppelte Flughäfen streichen (Basel EAP/BSL/MLH, Verona VRN/VVR;
+Fund 80). (6) Rechenzeit im Browser mit 24 Hard-KI in einem langen Spiel messen (R1 nur im Skript gemessen).
 
-Offen: O107 (Empfehlung A = Band aus E106 auf etwa 25–50 % von Easy), O108 (Empfehlung A = Paket Rechenzeit).
+Nächstes Paket: (1) Typ-Wahl der Test-Strategien.
+
+Stand: 30.11.2026 · O107 = A, O108 = A im Chat entschieden (E125, E126). **Paket R1 erledigt**
+(`balance/R1-rechenzeit.md`, Fund 94): KI-Planung gleich im Ergebnis, etwa 6-mal schneller. 24 Hard-KI ab 1960 im
+Skript 1972 1,7–1,9 s statt 10,9–12,0 s je Monat, bis 1989 höchstens 2,3 s (Ziel etwa 3 s). Spielstand je Jahr auf
+das Byte gleich (Fingerabdruck 1960–1973, zwei Spielverläufe), Balance-Bericht und Spieltest mit bestem Preis gleich.
+Zwischenspeicher je Objekt des Spielstands (`WeakMap`) in `src/model/rivalMonth.ts` und `src/model/monthClose.ts`,
+Preis-Kurve rechnet je Punkt nur Preis-Faktor und Aufteilung (`src/model/marketSplit.ts`), Umsteige-Verbindungen je
+Ende. Messskript `scripts/bench-rivals.ts`. Hard-Band jetzt 25–50 % von Easy (E125, kein Code). Tests: 1 305 grün
+(4 neu), Lint ohne Fehler. Im Browser nicht gemessen.
+
+Offen aus diesem Stand: nichts.
 
 Stand: 30.11.2026 · O106 im Chat entschieden: A (E124). Messung Hard-KI (`balance/O106-bericht.md`, Funde 91–93),
 kein Code geändert. Spieltest-Matrix (40 Spiele, Spieler und KI je gleich, kein Fehler, keine Pleite): Hard ÷ Easy
@@ -837,7 +847,13 @@ erfassen. Kein Code ändern. Ergebnis nach `bestand/VORLAGE.md`.
 | D2 | Umsetzung der Antwort auf O101 (E108: Wachstum 1,5, `DEMAND_SCALE` 8,1) mit verkleinerter Spieltest-Matrix (`balance/D2-spieltest.md`, Fund 82, Frage O102) | erledigt |
 | D3 | Balance-Langlauf nach F89, D1 und D2 (`balance/D3-bericht.md`, Funde 83–86, Fragen O103, O104) | erledigt |
 | D4 | Umsetzung der Antworten auf O102–O104 (E109–E111: Wachstum 1,3, Flag-Kaufneigung 0,5, Band B7.10 bis 30 %) mit Hilfsläufen, Langlauf und Spieltest-Matrix (`balance/D4-bericht.md`, Funde 87–89, Frage O105) | erledigt |
-| D5 | Umsetzung der Antwort auf O105 (bei B: Kosten-Faktor Hard vor 1980 mit Spieltest-Matrix) | wartet auf O105 |
+| D5 | Umsetzung der Antwort auf O105 (B → E112: Kosten-Faktor Hard vor 1980 mit Spieltest-Matrix; `balance/D5-spieltest.md`, Fund 90) | erledigt |
+
+## Zusatz – Rechenzeit
+
+| Paket | Inhalt | Status |
+|---|---|---|
+| R1 | Rechenzeit der KI-Planung (O108 = A, E126): gleiche Ergebnisse schneller, Ziel etwa 3 s je Monat mit 24 Hard-KI bis 1990 (`balance/R1-rechenzeit.md`, Fund 94) | erledigt |
 
 ---
 
@@ -942,3 +958,4 @@ erfassen. Kein Code ändern. Ergebnis nach `bestand/VORLAGE.md`.
 | 27.11.2026 | D2 | O101 = B (E108): `DEMAND_GROWTH_1960_2019` 1,5, `DEMAND_SCALE` 8,1, E64 Summe × 1,9; 1970 Hard optimierer +16 / luxus +11 Mio. $ (`balance/D2-spieltest.md`, Fund 82); Hard 1970 nur 21–23 % von Easy → O102 |
 | 27.11.2026 | D3 | Langlauf nach F89 / D1 / D2 (`balance/D3-bericht.md`, Funde 83–86): F89 wie 5.4g; nach D2 19 ok · 2 Abweichung · 33 Info (B7.1 Flag 2,54, B7.10 Marge 26 %) → O103, O104 |
 | 28.11.2026 | D4 | O102 = B, O103 = B, O104 = A (E109–E111): Wachstum 1,3, `DEMAND_SCALE` 9,5, Flag-Kaufneigung 0,5, Band B7.10 bis 30 %; Langlauf 21 ok · 0 Abweichung · 33 Info; 1970 Hard 23–28 % von Easy (`balance/D4-bericht.md`, Funde 87–89) → O105 |
+| 30.11.2026 | O107, O108, R1 | O107 = A (E125: Hard-Band 25–50 %), O108 = A (E126); Paket R1: KI-Planung etwa 6-mal schneller bei gleichem Ergebnis (1972 1,7 statt 10,9 s je Monat, bis 1989 ≤ 2,3 s; `balance/R1-rechenzeit.md`, Fund 94) |

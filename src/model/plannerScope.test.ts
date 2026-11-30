@@ -137,3 +137,51 @@ describe('Planer mit einem Flugzeug, das schon eine andere Strecke fliegt (Paket
   });
 });
 
+
+describe('Zwischenspeicher der Rechenzeit (O108) ändern kein Ergebnis', () => {
+  // Eine Kopie ohne gemeinsame Objekte trifft keinen Zwischenspeicher (sie hängen an den Objekten des Spielstands).
+  const fresh = () => structuredClone(WORLD);
+
+  it('monthOperations: gleiches Ergebnis wie auf einer frischen Kopie, auch nach Planer-Rechnungen', () => {
+    for (const company of WORLD.companies) for (const route of company.routes) plannerRouteFigures(WORLD, company.id, route.id, route.departuresPerWeek);
+    assert.deepEqual(monthOperations(WORLD), monthOperations(fresh()));
+    assert.equal(monthOperations(WORLD), monthOperations(WORLD), 'derselbe Spielstand wird nur einmal gerechnet');
+  });
+
+  it('Planer-Rechnungen und Preis-Kurven: gleich mit warmen Speichern und auf einer frischen Kopie', () => {
+    for (const company of WORLD.companies) {
+      for (const route of company.routes) {
+        const copy = fresh();
+        for (const departures of [route.departuresPerWeek, route.departuresPerWeek + 2]) {
+          assert.deepEqual(
+            plannerRouteFigures(WORLD, company.id, route.id, departures),
+            plannerRouteFigures(copy, company.id, route.id, departures),
+          );
+        }
+        const plane = company.aircraft.find((a) => a.id === route.aircraftId);
+        for (const c of CABIN_CLASSES) {
+          if (!((plane?.seats[c] ?? 0) > 0)) continue;
+          const warm = routeClassPassengersCurve(WORLD, company.id, route.id, c);
+          const cold = routeClassPassengersCurve(copy, company.id, route.id, c);
+          for (const ratio of [0.25, 0.9, 1.21, 4]) assert.equal(warm(ratio), cold(ratio));
+        }
+      }
+    }
+  });
+
+  it('Monatsabschluss mit allen KI-Entscheidungen: gleich auf einer frischen Kopie', () => {
+    assert.deepEqual(closeMonth(WORLD, rivalDecisions).state, closeMonth(fresh(), rivalDecisions).state);
+  });
+
+  it('Prüfung des Spielstands: ein doppeltes Flugzeug fällt auch auf, wenn nur eine Flotte neu ist', () => {
+    monthOperations(WORLD);
+    const [a, b] = WORLD.companies.filter((c) => c.aircraft.length > 0);
+    const state: ModelState = {
+      ...WORLD,
+      companies: WORLD.companies.map((c) => (c.id === b.id ? { ...c, aircraft: [...c.aircraft, a.aircraft[0]] } : c)),
+    };
+    assert.throws(() => monthOperations(state), /doppelt/);
+    const route = b.routes[0];
+    assert.throws(() => plannerRouteFigures(state, b.id, route.id, route.departuresPerWeek), /doppelt/);
+  });
+});

@@ -1107,3 +1107,12 @@ Normal-KI 1972 5,5 s, 6 Hard-KI 3,7 s. Im Browser geschätzt etwa 0,6-mal so lan
 KI-Planung (`rivalMonth`), vor allem Marktrechnung (`marketContext`) und bester Preis (`bestFareRatio`) bei der
 Streckenplanung.
 
+## Paket R1: Rechenzeit der KI-Planung (30.11.2026)
+
+Bericht: `balance/R1-rechenzeit.md`. O108 = A (E126). Keine Rechnung geändert; Spielstand je Jahr auf das Byte gleich.
+
+### Fund 94: Rechenzeit mit 24 Hard-KI etwa 6-mal kürzer, bis 1990 unter 2,5 s je Monat → Info
+
+Skript (gebündelt), ein Spiel ab 1960, 24 Hard-KI: 1972 1,73 s statt 10,85 s je Monat; 1985 2,11 s, 1989 2,29 s
+(1 741 KI-Flugzeuge). Ziel aus O108 (etwa 3 s bis 1990) erreicht. Die Zeit wächst jetzt etwa linear mit der KI-Flotte
+(1,3–1,4 ms je Flugzeug und Monat). Fund 93 und Fund 53 damit erledigt. Im Browser nicht gemessen.

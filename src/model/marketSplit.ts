@@ -88,14 +88,9 @@ export function directOffer(
   const fare = {} as Record<CabinClass, number>;
   for (const cabinClass of CABIN_CLASSES) {
     let classSeats = 0;
-    let fareSum = 0;
-    for (const route of routes) {
-      const weekly = (route.seatsPerFlight[cabinClass] ?? 0) * route.departuresPerWeek;
-      classSeats += weekly;
-      fareSum += weekly * (route.fare?.[cabinClass] ?? marketFare[cabinClass]);
-    }
+    for (const route of routes) classSeats += (route.seatsPerFlight[cabinClass] ?? 0) * route.departuresPerWeek;
     seats[cabinClass] = classSeats;
-    fare[cabinClass] = classSeats > 0 ? fareSum / classSeats : marketFare[cabinClass];
+    fare[cabinClass] = directOfferFare(routes, marketFare, cabinClass);
   }
 
   let departures = 0;
@@ -111,6 +106,21 @@ export function directOffer(
     weightSum > 0 ? blockSum / weightSum : routes.reduce((sum, r) => sum + r.blockMinutes, 0) / routes.length;
 
   return { seats, frequency: departures / 2, fare, blockMinutes };
+}
+
+/**
+ * `offerFare(c)` aus `directOffer`: nach Sitzen gewichteter Preis der Strecken in Klasse `c`, ohne Sitze der Marktpreis.
+ * Einzeln für die Suche nach dem besten Preis, bei der sich nur Preise ändern (Rechenzeit, O108). SPEZIFIKATION 3.8.
+ */
+export function directOfferFare(routes: readonly OfferRoute[], marketFare: Readonly<Record<CabinClass, number>>, cabinClass: CabinClass): number {
+  let classSeats = 0;
+  let fareSum = 0;
+  for (const route of routes) {
+    const weekly = (route.seatsPerFlight[cabinClass] ?? 0) * route.departuresPerWeek;
+    classSeats += weekly;
+    fareSum += weekly * (route.fare?.[cabinClass] ?? marketFare[cabinClass]);
+  }
+  return classSeats > 0 ? fareSum / classSeats : marketFare[cabinClass];
 }
 
 // ---------------------------------------------------------------------------
@@ -284,9 +294,15 @@ export interface OfferAppealParts {
  * gekappt (R4). SPEZIFIKATION 3.9.
  */
 export function offerAppealParts(cabinClass: CabinClass, input: OfferAppealInput): OfferAppealParts {
-  const parts = {
+  const parts = offerAppealFactors(cabinClass, input);
+  return { ...parts, appeal: offerAppealProduct(parts) };
+}
+
+/** Die Faktoren der Anziehung (`offerAppealParts` ohne `appeal`), in fester Reihenfolge. SPEZIFIKATION 3.9. */
+export function offerAppealFactors(cabinClass: CabinClass, input: OfferAppealInput): Omit<OfferAppealParts, 'appeal'> {
+  return {
     frequencyFactor: frequencyFactor(input.frequency),
-    priceFactor: priceFactor(cabinClass, input.fare, input.marketFare, input.satisfactionFactor ?? 1),
+    priceFactor: offerPriceFactor(cabinClass, input),
     flightTimeFactor: flightTimeFactor(input.blockMinutes, input.referenceBlockMinutes),
     reputationFactor: reputationFactor(input.reputation ?? 50),
     establishedRouteBonus: establishedRouteBonus(input.ageMonths ?? 0),
@@ -297,8 +313,26 @@ export function offerAppealParts(cabinClass: CabinClass, input: OfferAppealInput
     difficultyFactor: input.difficultyFactor ?? 1,
     connectionFactor: input.connectionFactor ?? 1,
   };
-  const appeal = Object.values(parts).reduce((product, factor) => product * factor, 1);
-  return { ...parts, appeal };
+}
+
+/** Preis-Faktor der Anziehung (3.9.2) aus den Eingaben von `offerAppeal`. */
+export function offerPriceFactor(cabinClass: CabinClass, input: Pick<OfferAppealInput, 'fare' | 'marketFare' | 'satisfactionFactor'>): number {
+  return priceFactor(cabinClass, input.fare, input.marketFare, input.satisfactionFactor ?? 1);
+}
+
+/**
+ * Anziehung = Produkt der Faktoren in ihrer Reihenfolge, ab 1. Mit `offerAppealFactors` und `offerPriceFactor` kann die
+ * Suche nach dem besten Preis die übrigen Faktoren einmal rechnen (Rechenzeit, O108). SPEZIFIKATION 3.9.
+ */
+export function offerAppealProduct(parts: Omit<OfferAppealParts, 'appeal'>): number {
+  return appealProductOf(Object.values(parts));
+}
+
+/** Produkt der Faktoren in dieser Reihenfolge, ab 1 (`offerAppealProduct` mit den Werten von `Object.values`). */
+export function appealProductOf(factors: readonly number[]): number {
+  let product = 1;
+  for (const factor of factors) product = product * factor;
+  return product;
 }
 
 /**
@@ -409,50 +443,71 @@ export function marketSplit(input: MarketSplitInput): MarketSplitResult {
     if (ids.has(offer.id)) throw new Error(`marketSplit: Angebot ${offer.id} doppelt`);
     ids.add(offer.id);
   }
-  const taking = input.offers.filter((offer) => offer.seats > 0);
+  const split = splitPassengers(input);
 
   const passengers: Record<string, number> = {};
-  for (const offer of input.offers) passengers[offer.id] = 0;
-
-  // Schritt 1: Wahl.
-  const totalAppeal = taking.reduce((sum, offer) => sum + offer.appeal, 0) + input.noFlyAppeal;
+  input.offers.forEach((offer, i) => (passengers[offer.id] = split.passengers[i]));
   const choiceShare: Record<string, number> = {};
   const wish: Record<string, number> = {};
-  for (const offer of taking) {
-    choiceShare[offer.id] = offer.appeal / totalAppeal;
+  for (const offer of input.offers) {
+    if (!(offer.seats > 0)) continue;
+    choiceShare[offer.id] = offer.appeal / split.totalAppeal;
     wish[offer.id] = potential * choiceShare[offer.id];
   }
-
-  // Schritte 2 und 3: Anlauf, Sitz-Grenze, Überlauf. Je Runde wird mindestens ein Angebot voll,
-  // daher höchstens so viele Runden wie Angebote (+ 1 ohne Überlauf).
-  const open = new Set(taking);
-  const full: string[] = [];
-  let choosing = potential;
-  for (let round = 0; round <= taking.length && choosing > 0; round++) {
-    const denominator = [...open].reduce((sum, offer) => sum + offer.appeal, 0) + input.noFlyAppeal;
-    for (const offer of open) {
-      passengers[offer.id] += (choosing * offer.appeal * (offer.ramp ?? 1)) / denominator;
-    }
-    choosing = 0;
-    for (const offer of [...open]) {
-      if (passengers[offer.id] > offer.seats) {
-        choosing += passengers[offer.id] - offer.seats;
-        passengers[offer.id] = offer.seats;
-        open.delete(offer);
-        full.push(offer.id);
-      }
-    }
-  }
+  const full = split.full.map((i) => input.offers[i].id);
 
   const flying = Object.values(passengers).reduce((sum, value) => sum + value, 0);
   return {
     choiceShare,
-    noFlyShare: input.noFlyAppeal / totalAppeal,
+    noFlyShare: input.noFlyAppeal / split.totalAppeal,
     wish,
     passengers,
     full: full.sort(),
     notFlying: potential - flying,
   };
+}
+
+/**
+ * Kern von `marketSplit` (Schritte 1–3) mit Listen statt Tabellen: Fluggäste je Angebot in der Reihenfolge von
+ * `offers`, Summe der Anziehung (Schritt 1) und die vollen Angebote (Stellen in `offers`, in der Reihenfolge, in der
+ * sie voll werden). Gleiche Rechnung, gleiche Reihenfolge der Summen. Die Ids müssen eindeutig sein (prüft
+ * `marketSplit`). Für viele Aufteilungen desselben Markts (bester Preis, 4.10; Rechenzeit, O108). SPEZIFIKATION 3.11.
+ */
+export function splitPassengers(input: MarketSplitInput): { passengers: number[]; totalAppeal: number; full: number[] } {
+  const { offers } = input;
+  const passengers: number[] = new Array<number>(offers.length).fill(0);
+  const taking: number[] = [];
+  for (let i = 0; i < offers.length; i++) if (offers[i].seats > 0) taking.push(i);
+
+  // Schritt 1: Wahl.
+  const totalAppeal = taking.reduce((sum, i) => sum + offers[i].appeal, 0) + input.noFlyAppeal;
+
+  // Schritte 2 und 3: Anlauf, Sitz-Grenze, Überlauf. Je Runde wird mindestens ein Angebot voll,
+  // daher höchstens so viele Runden wie Angebote (+ 1 ohne Überlauf).
+  let open = taking;
+  const full: number[] = [];
+  let choosing = input.potential;
+  for (let round = 0; round <= taking.length && choosing > 0; round++) {
+    const denominator = open.reduce((sum, i) => sum + offers[i].appeal, 0) + input.noFlyAppeal;
+    for (const i of open) {
+      const offer = offers[i];
+      passengers[i] += (choosing * offer.appeal * (offer.ramp ?? 1)) / denominator;
+    }
+    choosing = 0;
+    const stillOpen: number[] = [];
+    for (const i of open) {
+      const seats = offers[i].seats;
+      if (passengers[i] > seats) {
+        choosing += passengers[i] - seats;
+        passengers[i] = seats;
+        full.push(i);
+      } else {
+        stillOpen.push(i);
+      }
+    }
+    open = stillOpen;
+  }
+  return { passengers, totalAppeal, full };
 }
 
 /**
@@ -465,12 +520,20 @@ export function distributeToRoutes(
   passengers: number,
   weeklySeatsByRoute: Readonly<Record<string, number>>,
 ): Record<string, number> {
-  const total = Object.values(weeklySeatsByRoute).reduce((sum, seats) => sum + seats, 0);
+  const total = weeklySeatsTotal(weeklySeatsByRoute);
   const result: Record<string, number> = {};
-  for (const [id, seats] of Object.entries(weeklySeatsByRoute)) {
-    result[id] = total > 0 ? (passengers * seats) / total : 0;
-  }
+  for (const [id, seats] of Object.entries(weeklySeatsByRoute)) result[id] = routePassengers(passengers, seats, total);
   return result;
+}
+
+/** Summe der Sitze aller Strecken eines Angebots (`distributeToRoutes`). */
+export function weeklySeatsTotal(weeklySeatsByRoute: Readonly<Record<string, number>>): number {
+  return Object.values(weeklySeatsByRoute).reduce((sum, seats) => sum + seats, 0);
+}
+
+/** Fluggäste einer Strecke aus `distributeToRoutes`: nach ihrem Anteil an den Sitzen `total`. SPEZIFIKATION 3.11. */
+export function routePassengers(passengers: number, seats: number, total: number): number {
+  return total > 0 ? (passengers * seats) / total : 0;
 }
 
 // ---------------------------------------------------------------------------
