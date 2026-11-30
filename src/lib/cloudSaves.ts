@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { dropPayload, fetchPayload, storePayload } from './localPayloads';
 
 /**
  * Savegame storage with a cloud primary and a local fallback.
@@ -58,14 +59,6 @@ function writeJson(key: string, value: unknown): boolean {
   } catch (e) {
     console.warn(`[saves] could not write ${key}`, e);
     return false;
-  }
-}
-
-function removeKey(key: string) {
-  try {
-    localStorage.removeItem(key);
-  } catch (e) {
-    console.warn(`[saves] could not remove ${key}`, e);
   }
 }
 
@@ -178,7 +171,7 @@ function sortNewestFirst(list: SaveMetadata[]): SaveMetadata[] {
  */
 export async function readSave(scope: SaveScope, slotId: string): Promise<any | null> {
   const localMeta = readLocalIndex(scope).find(s => s.id === slotId);
-  const localPayload = readJson<any | null>(payloadKey(scope, slotId), null);
+  const localPayload = await fetchPayload(payloadKey(scope, slotId));
 
   const client = cloudFor(scope);
   if (!client) return localPayload;
@@ -206,7 +199,7 @@ export async function readSave(scope: SaveScope, slotId: string): Promise<any | 
 
   // Keep the local mirror in step so the next offline start has the right state.
   // One that does not fit any more is removed rather than left outdated.
-  if (!writeJson(payloadKey(scope, slotId), data.payload)) removeKey(payloadKey(scope, slotId));
+  if (!(await storePayload(payloadKey(scope, slotId), data.payload))) await dropPayload(payloadKey(scope, slotId));
   return data.payload;
 }
 
@@ -230,7 +223,7 @@ export async function writeSave(
   payload: unknown
 ): Promise<WriteResult> {
   const timestamp = Date.now();
-  const storedLocally = writeJson(payloadKey(scope, slotId), payload);
+  const storedLocally = await storePayload(payloadKey(scope, slotId), payload);
 
   const client = cloudFor(scope);
   if (!client) {
@@ -263,7 +256,7 @@ export async function writeSave(
     // The cloud copy is safe even though the browser refused the mirror. The
     // mirror of an earlier save of this slot is now outdated: it goes, so
     // that nothing can load it in place of the cloud copy.
-    removeKey(payloadKey(scope, slotId));
+    await dropPayload(payloadKey(scope, slotId));
     console.warn('[saves] local mirror could not be written (storage full?)');
   }
   return { meta, cloudOk: true };
@@ -275,7 +268,7 @@ export async function writeSave(
  * should say so.
  */
 export async function deleteSave(scope: SaveScope, slotId: string): Promise<boolean> {
-  removeKey(payloadKey(scope, slotId));
+  await dropPayload(payloadKey(scope, slotId));
   writeLocalIndex(scope, readLocalIndex(scope).filter(s => s.id !== slotId));
 
   const client = cloudFor(scope);
@@ -315,7 +308,7 @@ export async function syncPending(scope: SaveScope): Promise<SyncResult> {
   const pending = readLocalIndex(scope).filter(s => s.pendingSync);
 
   for (const meta of pending) {
-    const payload = readJson<any | null>(payloadKey(scope, meta.id), null);
+    const payload = await fetchPayload(payloadKey(scope, meta.id));
     if (!payload) continue;
 
     const { data: remote, error: readError } = await client
@@ -347,10 +340,10 @@ export async function syncPending(scope: SaveScope): Promise<SyncResult> {
         console.warn('[saves] could not keep the offline copy of', meta.id, conflictError);
         continue;
       }
-      writeJson(payloadKey(scope, conflictId), payload);
+      await storePayload(payloadKey(scope, conflictId), payload);
       upsertLocalMeta(scope, { id: conflictId, name: conflictName, timestamp: meta.timestamp });
       // The original slot now follows the newer cloud copy again.
-      removeKey(payloadKey(scope, meta.id));
+      await dropPayload(payloadKey(scope, meta.id));
       upsertLocalMeta(scope, { ...meta, pendingSync: false, cloudTime: new Date(remote.updated_at).getTime() });
       result.conflicts++;
       continue;
