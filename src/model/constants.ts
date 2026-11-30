@@ -144,7 +144,7 @@ export const DIFFICULTY_COST_FACTOR_EARLY: Readonly<Record<Difficulty, number>> 
 export const PROFIT_LEVY: Readonly<Record<Difficulty, { readonly free: number; readonly maxRate: number; readonly ramp: number }>> = {
   Easy: { free: 0.15, maxRate: 0.4, ramp: 0.25 },
   Normal: { free: 0.1, maxRate: 0.55, ramp: 0.2 },
-  Hard: { free: 0.05, maxRate: 0.7, ramp: 0.15 },
+  Hard: { free: 0.08, maxRate: 0.6, ramp: 0.15 },
 };
 
 /** Erstes Jahr, in dem der frühe Kosten-Faktor zu wandern beginnt (E112). */
