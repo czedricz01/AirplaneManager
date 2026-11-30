@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plannerReducer as reduce, initialPlannerSelection as init, PlannerSelection } from './plannerState';
+import { plannerReducer as reduce, initialPlannerSelection as init, PlannerSelection, setupBlocker } from './plannerState';
 import type { ScheduledTrip } from '../../lib/gameTypes';
 
 const trip = (id: string): ScheduledTrip => ({
@@ -110,4 +110,14 @@ test('the reducer never mutates what it is given', () => {
   reduce(s, { type: 'setSchedule', schedule: [trip('z')] });
   reduce(s, { type: 'hydrate', patch: { step: 4 } });
   assert.equal(JSON.stringify(s), before);
+});
+
+test('step 1 names what is missing before the timetable opens (Fund 106)', () => {
+  const full = { originId: 'HAM', selectedReg: 'D-AFFA', destId: 'CPH', destManagementLevel: 1 };
+  assert.equal(setupBlocker(full), null);
+  // Aircraft and destination can be chosen first; then only the origin is missing.
+  assert.match(setupBlocker({ ...full, originId: null }) ?? '', /origin hub/);
+  assert.match(setupBlocker({ ...full, selectedReg: null }) ?? '', /aircraft/);
+  assert.match(setupBlocker({ ...full, destId: null }) ?? '', /destination/);
+  assert.match(setupBlocker({ ...full, destManagementLevel: 0 }) ?? '', /Unlock T1 management at CPH/);
 });

@@ -30,7 +30,20 @@ export interface Branding {
 }
 
 /** The yellow every airline was drawn in before it could choose a colour. */
-export const DEFAULT_BRANDING: Branding = { color: MAP_YELLOW, icon: 'initials' };
+/** Name and code of an airline whose fields were left empty on the new-game screen (its placeholders). */
+export const DEFAULT_AIRLINE_NAME = 'Neo Airlines';
+export const DEFAULT_AIRLINE_CODE = 'NX';
+
+/**
+ * The name and code a new game starts with. Empty fields get the placeholders the form shows, so every view uses the
+ * same: before, the report said "Neo Airlines (NX)", the newspaper "Your airline", and flight numbers had no code
+ * (docs/neubau/balance/Z26-browser-test.md, Fund 107).
+ */
+export function airlineIdentity(name: string, code: string): { name: string; code: string } {
+  return { name: name.trim() || DEFAULT_AIRLINE_NAME, code: code.trim() || DEFAULT_AIRLINE_CODE };
+}
+
+export const DEFAULT_BRANDING: Branding ={ color: MAP_YELLOW, icon: 'initials' };
 
 export type CampaignTier = 'local' | 'national' | 'global';
 

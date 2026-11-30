@@ -60,6 +60,19 @@ export type PlannerAction =
   /** Loads an existing route into the wizard without touching what is already set. */
   | { type: 'hydrate'; patch: Partial<PlannerSelection> };
 
+/**
+ * Why step 1 cannot go on to the timetable, or null when it can. Shown beside the dimmed "Next Step: Timetable"
+ * button: aircraft and destination can be picked before the origin, and a dimmed button without a reason looked
+ * broken (docs/neubau/balance/Z26-browser-test.md, Fund 106).
+ */
+export function setupBlocker(s: { originId: string | null; selectedReg: string | null; destId: string | null; destManagementLevel: number }): string | null {
+  if (!s.originId) return 'Choose an origin hub on the left.';
+  if (!s.selectedReg) return 'Choose an aircraft.';
+  if (!s.destId) return 'Choose a destination.';
+  if (s.destManagementLevel < 1) return `Unlock T1 management at ${s.destId} to fly there.`;
+  return null;
+}
+
 export function initialPlannerSelection(overrides: Partial<PlannerSelection> = {}): PlannerSelection {
   return {
     step: 1,
