@@ -1,5 +1,10 @@
 # Status
 
+Stand: 01.12.2026 · **Paket Z9 erledigt** (E134, Fund 99): Kuwait (KWI) liegt jetzt bei 29,2266 / 47,9689 statt 3,75 km
+neben Dubai (`src/data/airportsRows.ts:125`); die Doppel-Prüfung im Daten-Skript greift ab 5 km
+(`scripts/airport-traffic/build.ts:55`). Frankfurt–Kuwait 4 847 → 4 021 km. Tests 1 352 grün, Lint ohne Fehler.
+Ergebnis: `balance/Z9-kuwait.md`. Offen: nichts. Nächstes Paket: Z10.
+
 Stand: 01.12.2026 · **O116 = A** (E140, hinnehmen). **Paket Z8 erledigt** (E141, Fund 102): Beim Speichern prüft das Gerät die
 Server-Zeit des Slots; hat ein anderes Gerät dazwischen gespeichert, geht der Stand als „(other device)“-Kopie in die
 Cloud und das Spiel macht dort weiter (`src/lib/cloudSaves.ts`, `src/App.tsx`). Tests 1 352 grün, Lint ohne Fehler.
@@ -20,11 +25,11 @@ Nicht geprüft: zwei echte Geräte. Offen: nichts. Nächstes Paket: Z9.
 | (Z7) | Spielstand packen (O109 = A, E132): gzip und IndexedDB für die Kopie im Browser | erledigt (`balance/Z7-spielstand-packen.md`) |
 | (Z12) | Gewinnabgabe je Schwierigkeit (E137) und Zweitstrecken der KI (E138), Wunsch im Chat | erledigt (`balance/Z12-gewinnabgabe-zweitstrecken.md`); O114, O115 erledigt (E139); offen O116 |
 | (Z8) | Kopie „(other device)“ beim gleichzeitigen Speichern (O110 = A, E133) | erledigt (E141, `balance/Z8-andere-geraete.md`) |
-| (Z9) | Kuwait-Koordinaten (O111 = A, E134) | **als Nächstes** |
-| (Z10) | Paket „Bedienung“ (O112 = A, E135) | offen |
+| (Z9) | Kuwait-Koordinaten (O111 = A, E134) | erledigt (`balance/Z9-kuwait.md`) |
+| (Z10) | Paket „Bedienung“ (O112 = A, E135) | **als Nächstes** |
 | (Z11) | Supabase-SQL (O113 = A, E136): Claude liefert `supabase/schema.sql`, ein Mensch führt es aus | offen |
 
-Nächstes Paket: Z9 (O111, Kuwait-Koordinaten). Danach Z10, Z11.
+Nächstes Paket: Z10 (O112, Bedienung). Danach Z11.
 
 Stand: 30.11.2026 · **O114 und O115 erledigt** (E139): Hard-Abgabe milder (freie Marge 8 %, höchstens 60 %); damit
 Hard ÷ Easy im Mittel 29 % (Ergebnis) / 32 % (Firmenwert), im Band E125; keine Pleite. KI-Modernisierung zählt alle
