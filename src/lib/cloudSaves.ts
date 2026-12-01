@@ -178,7 +178,7 @@ export async function readSave(scope: SaveScope, slotId: string): Promise<any | 
 
   const { data, error } = await client
     .from('saves')
-    .select('payload, updated_at')
+    .select('payload, name, updated_at')
     .eq('user_id', scope)
     .eq('slot_id', slotId)
     .maybeSingle();
@@ -186,6 +186,17 @@ export async function readSave(scope: SaveScope, slotId: string): Promise<any | 
   if (error || !data) {
     if (error) console.warn('[saves] cloud read failed, using local copy', error);
     return localPayload;
+  }
+
+  // Loading a slot puts this device in step with the cloud copy it just read:
+  // the next save is compared against exactly this time stamp (Fund 102).
+  if (!(localPayload && localMeta?.pendingSync)) {
+    const loadedTime = serverTime(data);
+    if (loadedTime !== undefined) {
+      upsertLocalMeta(scope, localMeta
+        ? { ...localMeta, cloudTime: loadedTime }
+        : { id: slotId, name: data.name, timestamp: loadedTime, cloudTime: loadedTime });
+    }
   }
 
   // This used to return the local copy whenever its `timestamp` (this
@@ -204,8 +215,15 @@ export async function readSave(scope: SaveScope, slotId: string): Promise<any | 
 }
 
 export interface WriteResult {
+  /** The entry that now holds this save: the slot itself, or the copy after a conflict. */
   meta: SaveMetadata;
   cloudOk: boolean;
+  /**
+   * Set when another device had changed the slot in the cloud since this device
+   * last loaded or saved it. The save went into a copy of its own (`meta`), and
+   * the slot keeps the other device's game. The caller should carry on in the copy.
+   */
+  conflict?: { slotId: string };
 }
 
 /** What the player is told when a save reached neither this browser nor the cloud. */
@@ -231,6 +249,53 @@ export async function writeSave(
     const meta: SaveMetadata = scope ? pendingMeta(scope, slotId, name, timestamp) : { id: slotId, name, timestamp, pendingSync: false };
     upsertLocalMeta(scope, meta);
     return { meta, cloudOk: false };
+  }
+
+  // Fund 102: a device that knows the cloud time of this slot checks that it is
+  // still the same. If another device saved in between, this save must not
+  // replace that game: it goes into a copy of its own. (Check, then write: two
+  // saves within the same instant could still pass; the window is a few ms.)
+  const known = knownCloudTime(scope, slotId);
+  if (known !== undefined) {
+    const { data: remote, error: checkError } = await client
+      .from('saves')
+      .select('updated_at')
+      .eq('user_id', scope)
+      .eq('slot_id', slotId)
+      .maybeSingle();
+    const remoteTime = serverTime(remote);
+    if (!checkError && remoteTime !== undefined && remoteTime !== known) {
+      const copyId = `${slotId}_other_${timestamp}`;
+      const copyName = `${name} (other device)`;
+      const { data: copy, error: copyError } = await client
+        .from('saves')
+        .upsert(
+          { user_id: scope, slot_id: copyId, name: copyName, payload, updated_at: new Date(timestamp).toISOString() },
+          { onConflict: 'user_id,slot_id' }
+        )
+        .select('updated_at')
+        .maybeSingle();
+      if (!copyError) {
+        const meta: SaveMetadata = { id: copyId, name: copyName, timestamp, cloudTime: serverTime(copy) ?? timestamp };
+        if (!storedLocally || !(await storePayload(payloadKey(scope, copyId), payload))) {
+          await dropPayload(payloadKey(scope, copyId));
+        }
+        // The slot itself holds the other device's game now; the mirror written
+        // above was this device's, so it goes.
+        await dropPayload(payloadKey(scope, slotId));
+        upsertLocalMeta(scope, meta);
+        const slotMeta = readLocalIndex(scope).find(s => s.id === slotId);
+        if (slotMeta) upsertLocalMeta(scope, { ...slotMeta, pendingSync: false, cloudTime: remoteTime, timestamp: remoteTime });
+        return { meta, cloudOk: true, conflict: { slotId } };
+      }
+      // Never fall back to the plain write: it would replace the other device's game.
+      // The save stays pending; its old cloud time makes the later sync keep it as a copy.
+      console.warn('[saves] could not keep the copy for another device', copyError);
+      if (!storedLocally) throw new Error(NOT_STORED_MESSAGE);
+      const meta = pendingMeta(scope, slotId, name, timestamp);
+      upsertLocalMeta(scope, meta);
+      return { meta, cloudOk: false };
+    }
   }
 
   const { data: stored, error } = await client
