@@ -261,9 +261,9 @@ describe('Meldungen des Abschlusses (4.2e)', () => {
   });
   const texts = (news: CloseNews[]) => closeNewsMessages(news, ctx()).map((m) => m.text);
 
-  it('KI-Preiskampf nur an Flughäfen des Spielers (7.17)', () => {
-    assert.deepEqual(texts([{ companyId: 'rival-LH', kind: 'priceWarStarted', subject: 'a' }]), ['PRICE WAR: Lufthansa cuts its fares on FRA-MAD.']);
-    assert.deepEqual(texts([{ companyId: 'rival-LH', kind: 'priceWarStarted', subject: 'b' }]), []);
+  it('KI-Preiskampf und gekürzte Flüge erzeugen keine Nachricht', () => {
+    assert.deepEqual(texts([{ companyId: 'rival-LH', kind: 'priceWarStarted', subject: 'a' }]), []);
+    assert.deepEqual(texts([{ companyId: 'rival-LH', kind: 'scheduleCut', subject: 'a' }]), []);
   });
 
   it('Neue KI und Auflösung immer; Käufe und Dividende nie', () => {

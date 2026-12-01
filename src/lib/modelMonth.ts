@@ -495,8 +495,6 @@ const dateStr = (month: number) => `${String((month % 12) + 1).padStart(2, '0')}
 
 /** Art der KI-Meldung für die Regel „nur, wenn ein Flughafen des Spielers betroffen ist“ (7.17); `null` = nicht zeigen. */
 const RIVAL_NEWS: Partial<Record<CloseNews['kind'], RivalNewsKind>> = {
-  priceWarStarted: 'priceWar',
-  scheduleCut: 'scheduleCut',
   routeClosed: 'routeClosed',
   newHub: 'newHub',
   forSale: 'forSale',
@@ -567,10 +565,6 @@ function rivalNewsText(n: CloseNews, ctx: NewsContext): string | undefined {
   const route = routeOf(n.companyId, n.subject, ctx);
   const pair = route ? `${route.from}-${route.to}` : 'a route';
   switch (n.kind) {
-    case 'priceWarStarted':
-      return `PRICE WAR: ${name} cuts its fares on ${pair}.`;
-    case 'scheduleCut':
-      return `${name} flies less on ${pair}.`;
     case 'routeClosed':
       return `${name} gives up ${pair}.`;
     case 'newHub':
