@@ -1145,7 +1145,7 @@ Schwächer: vorsichtig-pack 1995 Easy 354 → 281 (kauft auch Großraum, schlech
 Nach Z5 hat BSL den Verkehr der ganzen Anlage (vorher 30 %). Drehkreuz Basel, optimierer 1995–1999 Normal: +25 →
 +88 Mio. $ im letzten Jahr; FRA optimierer +451 → +466 (FRA–BSL lohnt sich jetzt). `balance/Z5-doppelte-flughaefen.md`.
 
-### Fund 99: Kuwait (KWI) mit falschen Koordinaten → O111
+### Fund 99: Kuwait (KWI) mit falschen Koordinaten → behoben (Z9, E142)
 
 KWI liegt 3,75 km neben Dubai (`src/data/airportsRows.ts:125`; richtig etwa 29,23 / 47,97). FRA–KWI dadurch etwa
 4 850 statt 4 020 km.

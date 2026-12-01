@@ -38,7 +38,7 @@ function render(name: string, rows: readonly AirportRow[], comment: string): str
 
 /**
  * Eine Stadt, ein Flughafen-Eintrag je Anlage (Z5): Basel-Mulhouse stand dreimal im Spiel (EAP, BSL, MLH), Verona
- * zweimal (VRN, VVR). Gestrichene Codes dürfen nicht zurückkommen, und zwei Einträge an derselben Stelle (unter 1 km)
+ * zweimal (VRN, VVR). Gestrichene Codes dürfen nicht zurückkommen, und zwei Einträge an derselben Stelle (unter 5 km)
  * sind dieselbe Anlage. Alte Spielstände schreibt `src/lib/retiredAirports.ts` beim Laden um.
  */
 function checkNoDoubles(rows: readonly AirportRow[]): void {
@@ -52,7 +52,7 @@ function checkNoDoubles(rows: readonly AirportRow[]): void {
     for (let j = i + 1; j < rows.length; j++) {
       const [a, b] = [rows[i], rows[j]];
       const km = 111 * Math.hypot(a[2] - b[2], (a[3] - b[3]) * Math.cos((a[2] * Math.PI) / 180));
-      if (km < 1) throw new Error(`${a[0]} und ${b[0]} liegen an derselben Stelle (doppelter Eintrag?)`);
+      if (km < 5) throw new Error(`${a[0]} und ${b[0]} liegen an derselben Stelle (doppelter Eintrag?)`);
     }
   }
 }
