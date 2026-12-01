@@ -1,5 +1,12 @@
 # Status
 
+> **Neubau abgeschlossen (01.12.2026, E144).** Weiter geht es mit der Balance: `docs/balance/STATUS.md`.
+> Diese Datei ist das Archiv des Neubaus. Offen gebliebene Punkte (Z11, Preis-Analyse, Fragen vom 29.11.) stehen in
+> `docs/balance/STATUS.md`, Abschnitt 4; alle Messungen in `docs/balance/LANGLAEUFE.md`.
+
+Stand: 01.12.2026 · **Neubau beendet** (Wunsch im Chat, E144). Kein Code geändert. Z11 (Supabase-SQL) nicht gemacht,
+in die Balance-Phase übernommen. Nächstes: Paket B1 in `docs/balance/STATUS.md`.
+
 Stand: 01.12.2026 · **Paket Z10 erledigt** (E143, Fund 106, 108–111): Hinweis „Closing month…“ beim Monatsabschluss,
 Abflug im Planer bei einem Drehkreuz vorgewählt, Suche in der Hub-Wahl, drei kurze Erklärtexte, Namen für
 Bildschirmleser (`src/App.tsx`, `src/components/HubPickerModal.tsx`, `src/components/RoutePlannerView.tsx`). Tests 1 352
@@ -32,7 +39,7 @@ Nicht geprüft: zwei echte Geräte. Offen: nichts. Nächstes Paket: Z9.
 | (Z8) | Kopie „(other device)“ beim gleichzeitigen Speichern (O110 = A, E133) | erledigt (E141, `balance/Z8-andere-geraete.md`) |
 | (Z9) | Kuwait-Koordinaten (O111 = A, E134) | erledigt (`balance/Z9-kuwait.md`) |
 | (Z10) | Paket „Bedienung“ (O112 = A, E135) | erledigt (E143, `balance/Z10-bedienung.md`) |
-| (Z11) | Supabase-SQL (O113 = A, E136): Claude liefert `supabase/schema.sql`, ein Mensch führt es aus | offen |
+| (Z11) | Supabase-SQL (O113 = A, E136): Claude liefert `supabase/schema.sql`, ein Mensch führt es aus | offen, übernommen nach `docs/balance/STATUS.md` (E144) |
 
 Nächstes Paket: Z11.
 
