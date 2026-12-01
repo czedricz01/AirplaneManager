@@ -57,6 +57,17 @@ test('"not yet served" hides airports the player already flies to', () => {
   assert.equal(passesDestinationFilters(filters, airport({ served: false })), true);
 });
 
+test('"not yet served from this hub" hides airports already linked with the origin', () => {
+  const filters = withFilters({ unservedFromHubOnly: true });
+  assert.equal(passesDestinationFilters(filters, airport({ served: true, servedFromOrigin: true })), false);
+  // Served from another hub only: stays in the list.
+  assert.equal(passesDestinationFilters(filters, airport({ served: true, servedFromOrigin: false })), true);
+  assert.equal(passesDestinationFilters(filters, airport()), true);
+  // Needs an origin to count.
+  assert.equal(activeDestinationFilterCount(filters, true), 1);
+  assert.equal(activeDestinationFilterCount(filters, false), 0);
+});
+
 test('"rank reachable only" hides airports the rank does not allow yet', () => {
   const filters = withFilters({ reachableOnly: true });
   assert.equal(passesDestinationFilters(filters, airport({ rankLocked: true })), false);
@@ -181,6 +192,7 @@ test('stored values of the wrong shape are discarded field by field', () => {
   });
   assert.deepEqual(mixed, {
     unservedOnly: false,
+    unservedFromHubOnly: false,
     reachableOnly: false,
     distance: { min: '', max: '' },
     business: { min: '', max: '80' },

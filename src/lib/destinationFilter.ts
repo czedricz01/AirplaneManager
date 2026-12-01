@@ -21,6 +21,8 @@ export interface RangeFilter {
 export interface DestinationFilters {
   /** Only airports that none of the player's routes touches yet. */
   unservedOnly: boolean;
+  /** Only airports no route links to the chosen origin hub yet (either direction). */
+  unservedFromHubOnly: boolean;
   /** Hide airports the airline's rank does not yet allow (the ones marked RANK). */
   reachableOnly: boolean;
   /** Distance from the chosen origin, in km. */
@@ -31,6 +33,7 @@ export interface DestinationFilters {
 
 export const NO_DESTINATION_FILTERS: DestinationFilters = {
   unservedOnly: false,
+  unservedFromHubOnly: false,
   reachableOnly: false,
   distance: { min: '', max: '' },
   business: { min: '', max: '' },
@@ -62,6 +65,7 @@ export function sanitizeDestinationFilters(raw: unknown): DestinationFilters {
   const stored = (raw ?? {}) as Record<string, unknown>;
   return {
     unservedOnly: stored.unservedOnly === true,
+    unservedFromHubOnly: stored.unservedFromHubOnly === true,
     reachableOnly: stored.reachableOnly === true,
     distance: storedRange(stored.distance),
     business: storedRange(stored.business),
@@ -87,6 +91,8 @@ export interface DestinationCandidate {
   tourism: number;
   /** True when one of the player's routes starts or ends here. */
   served: boolean;
+  /** True when a route already links this airport with the chosen origin; false without an origin. */
+  servedFromOrigin?: boolean;
   /** True when the airline's rank does not allow this airport yet. */
   rankLocked?: boolean;
 }
@@ -110,12 +116,14 @@ function inRange(value: number, range: RangeFilter): boolean {
 }
 
 /**
- * How many filters currently narrow the list. The distance filter needs an
- * origin to measure from; without one it has no effect and is not counted.
+ * How many filters currently narrow the list. The distance filter and the
+ * "not yet served from this hub" filter need an origin; without one they have
+ * no effect and are not counted.
  */
 export function activeDestinationFilterCount(filters: DestinationFilters, hasOrigin: boolean): number {
   let count = 0;
   if (filters.unservedOnly) count++;
+  if (hasOrigin && filters.unservedFromHubOnly) count++;
   if (filters.reachableOnly) count++;
   if (hasOrigin && isRangeSet(filters.distance)) count++;
   if (isRangeSet(filters.business)) count++;
@@ -125,6 +133,7 @@ export function activeDestinationFilterCount(filters: DestinationFilters, hasOri
 
 export function passesDestinationFilters(filters: DestinationFilters, airport: DestinationCandidate): boolean {
   if (filters.unservedOnly && airport.served) return false;
+  if (filters.unservedFromHubOnly && airport.servedFromOrigin) return false;
   if (filters.reachableOnly && airport.rankLocked) return false;
   if (airport.distanceKm !== null && !inRange(airport.distanceKm, filters.distance)) return false;
   return inRange(airport.business, filters.business) && inRange(airport.tourism, filters.tourism);

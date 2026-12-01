@@ -618,7 +618,14 @@ function RoutePlannerInner({
 
     // Airports one of the player's routes starts or ends at, for the "not yet served" filter.
     const servedIds = new Set<string>();
-    routes.forEach(r => { servedIds.add(r.origin); servedIds.add(r.destination); });
+    // Airports already linked with the chosen origin, for "not yet served from this hub".
+    const servedFromOriginIds = new Set<string>();
+    routes.forEach(r => {
+      servedIds.add(r.origin);
+      servedIds.add(r.destination);
+      if (r.origin === originId) servedFromOriginIds.add(r.destination);
+      if (r.destination === originId) servedFromOriginIds.add(r.origin);
+    });
 
     const list = airports.filter(a => {
       if (a.id === originId) return false;
@@ -634,6 +641,7 @@ function RoutePlannerInner({
         business: stats.business,
         tourism: stats.tourism,
         served: servedIds.has(a.id),
+        servedFromOrigin: servedFromOriginIds.has(a.id),
         // Built-up airports stay open whatever the rank, like the RANK badge in the list.
         rankLocked: (airportManagement?.[a.id]?.level || 0) < 1 && !!airportLock?.(a)
       });
@@ -2052,6 +2060,19 @@ function RoutePlannerInner({
                           }`}
                         >
                           Not yet served
+                        </button>
+                        <button
+                          onClick={() => setDestFilters({ ...destFilters, unservedFromHubOnly: !destFilters.unservedFromHubOnly })}
+                          aria-pressed={destFilters.unservedFromHubOnly}
+                          disabled={!selectedOrigin}
+                          title={selectedOrigin ? 'Hide airports a route from this hub already flies to' : 'Choose an origin hub first'}
+                          className={`w-full py-1 text-2xs font-semibold uppercase tracking-label border transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                            destFilters.unservedFromHubOnly && selectedOrigin
+                              ? 'bg-accent border-accent text-on-accent'
+                              : 'bg-surface border-line text-muted hover:border-rule hover:text-ink'
+                          }`}
+                        >
+                          Not yet served from this hub
                         </button>
                         <button
                           onClick={() => setDestFilters({ ...destFilters, reachableOnly: !destFilters.reachableOnly })}
