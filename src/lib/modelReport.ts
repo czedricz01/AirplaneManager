@@ -174,7 +174,7 @@ export function reportView(r: MonthlyReport): ReportView {
     r.routes && r.routes.length > 0
       ? {
           id: 'routeBreakdown',
-          label: 'Per route',
+          label: 'Per route (without costs not tied to a route)',
           variant: 'net',
           total: r.routes.reduce((s, x) => s + num(x.profit), 0),
           items: r.routes.map((x) => ({ label: `${x.name} (rev ${formatCurrency(num(x.revenue))}, exp ${formatCurrency(num(x.cost))})`, amount: num(x.profit) })),

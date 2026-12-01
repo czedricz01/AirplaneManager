@@ -1,5 +1,5 @@
 import { clickOnKey } from '../lib/a11y';
-import React, { useState, useMemo, useEffect, useDeferredValue } from 'react';
+import React, { useState, useMemo, useEffect, useDeferredValue, useRef } from 'react';
 import { Plane, ChevronRight, Map as MapIcon, Search, Plus, Minus, Check, ChevronDown, ChevronUp, Save, FolderOpen, AlertTriangle, Eye, EyeOff, SlidersHorizontal, RotateCcw } from 'lucide-react';
 import { Airport, calculateDistance, getAirportStats } from '../data/airports';
 import type { OwnedAircraft } from './MyFleetView';
@@ -243,6 +243,7 @@ function InfaRowSmall({ label, count, used, cost, costSuffix = '/wk', onBuy, dis
           <button
             disabled={disableRemove || disabled || count <= 0 || (used !== undefined && count - used <= 0)}
             onClick={(e) => onBuy(-1, e.shiftKey)}
+            aria-label={`Sell one ${label} slot`}
             className="w-5 h-5 flex items-center justify-center bg-ground/40 border border-line hover:border-accent disabled:opacity-0 transition-all text-muted hover:text-ink text-2xs"
           >
             -
@@ -250,6 +251,7 @@ function InfaRowSmall({ label, count, used, cost, costSuffix = '/wk', onBuy, dis
           <button 
             disabled={disabled}
             onClick={(e) => onBuy(1, e.shiftKey)}
+            aria-label={`Buy one ${label} slot`}
             className="w-5 h-5 flex items-center justify-center bg-accent text-on-accent font-semibold hover:bg-ink transition-all text-2xs"
           >
             +
@@ -546,6 +548,18 @@ function RoutePlannerInner({
       }
     }
   }, [selectedAircraft, airportManagement, selectedOrigin, selectedDest, classConfigs]);
+
+  // With exactly one hub the origin is clear: choose it once at the start (the "CHG" button can still clear it).
+  const onlyHubId = useMemo(() => {
+    const hubs = airports.filter(a => (airportManagement?.[a.id]?.level || 0) >= 2);
+    return hubs.length === 1 ? hubs[0].id : null;
+  }, [airports, airportManagement]);
+  const autoOriginDone = useRef(false);
+  useEffect(() => {
+    if (autoOriginDone.current || !onlyHubId) return;
+    autoOriginDone.current = true;
+    if (!originId && !initialOriginId) setOriginId(onlyHubId);
+  }, [onlyHubId, originId, initialOriginId]);
 
   const originHubs = useMemo(() => {
     return airports.filter(a => {
@@ -3367,6 +3381,7 @@ function RoutePlannerInner({
                              <button
                                disabled={Object.keys(bestFares).length === 0}
                                onClick={setBestFares}
+                               title="Best fares after the ramp-up. 'Auto adjust fares' in the route list sets fares for next month and can differ."
                                className="text-2xs font-semibold uppercase tracking-label border border-accent/40 text-accent px-2 py-1 hover:bg-accent/10 disabled:opacity-50"
                              >
                                Set best fares

@@ -32,6 +32,17 @@ export function SimulateOverlay({ progress }: { progress: { done: number; total:
   );
 }
 
+/** Notice while a single "Next month" is computed. */
+export function ClosingMonthOverlay() {
+  return (
+    <div className="fixed inset-0 z-[1002] bg-ground/70 flex items-center justify-center p-4">
+      <div role="status" aria-live="polite" className="bg-raised border border-line p-4 w-72 max-w-full">
+        <p className="text-sm text-ink font-label font-semibold">Closing month…</p>
+      </div>
+    </div>
+  );
+}
+
 /**
  * "Simulate" above Next month: closes several months in a row without stopping
  * for the monthly report. Questions that come up in between are left

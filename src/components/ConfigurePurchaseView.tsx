@@ -1375,6 +1375,7 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
                 <button 
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
                   disabled={quantity <= 1}
+                  aria-label="Decrease quantity"
                   className="w-10 h-10 bar:w-9 bar:h-9 short:w-8 short:h-8 flex items-center justify-center bg-ground/40 hover:bg-raised transition-colors disabled:opacity-30 disabled:hover:bg-ground/40"
                 >
                   <Minus size={16} />
@@ -1382,6 +1383,7 @@ export function ConfigurePurchaseView({ aircraft, capital, currentDateOffset, in
                 <div className="text-xl font-semibold w-12 text-center text-accent">{quantity}</div>
                 <button 
                   onClick={() => setQuantity(quantity + 1)}
+                  aria-label="Increase quantity"
                   className="w-10 h-10 bar:w-9 bar:h-9 short:w-8 short:h-8 flex items-center justify-center bg-ground/40 hover:bg-raised transition-colors"
                 >
                   <Plus size={16} />

@@ -65,7 +65,7 @@ import { EMPTY_PLAYER_MONTH, ffpForecast, playerMonth, type PlayerMonth } from "
 import { playerFuelPerGallon, playerOverhaulQuote, takeoverAirports, takeoverOffer, takeoverPayments, takeoverRival, worldEventFactor } from "./lib/modelTrades";
 import { modelMonthClose, type ModelClose, type ModelCloseInput } from "./lib/modelMonthClose";
 import { simulateMonths } from "./lib/simulateMonths";
-import { SimulateControl, SimulateOverlay } from "./components/SimulateControl";
+import { SimulateControl, SimulateOverlay, ClosingMonthOverlay } from "./components/SimulateControl";
 import { loadSave, OutdatedSaveError, SAVE_VERSION } from "./lib/saveLoad";
 import {
   milestonePerks
@@ -1026,7 +1026,22 @@ export default function App() {
     airlineName, chronicle, homeRegion, scenarioStars, gameSettings, autosaveInterval, freeMode, latestReport, getFuelData, getBaseGlobalDemand
   });
 
-  const handleAdvanceMonth = () => applyMonthClose(modelMonthClose(monthCloseInput()));
+  /** True while "Next month" computes; shows "Closing month…" (the close takes up to 3 s with many rivals). */
+  const [closingMonth, setClosingMonth] = useState(false);
+  const handleAdvanceMonth = async () => {
+    if (closingMonth) return;
+    setClosingMonth(true);
+    // Lets the browser draw the notice before the month is computed.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    try {
+      applyMonthClose(modelMonthClose(monthCloseInput()));
+    } catch (e) {
+      logError('month', 'Closing the month failed', e);
+      setAppAlert(`Closing the month failed: ${(e as Error)?.message || 'unknown error'}. The game stays at the month before.`);
+    } finally {
+      setClosingMonth(false);
+    }
+  };
 
   /** Months closed so far while "Simulate" runs. */
   const [simulateProgress, setSimulateProgress] = useState<{ done: number; total: number } | null>(null);
@@ -3108,7 +3123,7 @@ export default function App() {
                   {activeWindow === 'map' && !isPlanningRoute && !editingCabinRouteId && !editingPricingRouteId && (
                     <div className="absolute bottom-4 right-4 rail:bottom-6 rail:right-6 short:bottom-3 short:right-3 z-[1000] pointer-events-auto flex flex-col items-end gap-2">
                       <SimulateControl onSimulate={handleSimulateMonths} progress={simulateProgress} />
-                      <Button variant="primary" size="lg" onClick={handleAdvanceMonth} disabled={simulateProgress !== null} data-tour="next-month" title="Close this month and move to the next">
+                      <Button variant="primary" size="lg" onClick={handleAdvanceMonth} disabled={simulateProgress !== null || closingMonth} data-tour="next-month" title="Close this month and move to the next">
                         Next month
                         <ChevronRight size={16} aria-hidden="true" />
                       </Button>
@@ -3122,6 +3137,7 @@ export default function App() {
       </div>
 
       {simulateProgress && <SimulateOverlay progress={simulateProgress} />}
+      {closingMonth && !simulateProgress && <ClosingMonthOverlay />}
 
       {/* Global Bottom Branding has been removed per user request */}
       

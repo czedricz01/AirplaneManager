@@ -1,5 +1,10 @@
 # Status
 
+Stand: 01.12.2026 · **Paket Z10 erledigt** (E143, Fund 106, 108–111): Hinweis „Closing month…“ beim Monatsabschluss,
+Abflug im Planer bei einem Drehkreuz vorgewählt, Suche in der Hub-Wahl, drei kurze Erklärtexte, Namen für
+Bildschirmleser (`src/App.tsx`, `src/components/HubPickerModal.tsx`, `src/components/RoutePlannerView.tsx`). Tests 1 352
+grün, Lint ohne Fehler. Nicht im Browser geprüft. Offen: Wortlaut der Texte (Mensch). Nächstes Paket: Z11.
+
 Stand: 01.12.2026 · **Paket Z9 erledigt** (E134, Fund 99): Kuwait (KWI) liegt jetzt bei 29,2266 / 47,9689 statt 3,75 km
 neben Dubai (`src/data/airportsRows.ts:125`); die Doppel-Prüfung im Daten-Skript greift ab 5 km
 (`scripts/airport-traffic/build.ts:55`). Frankfurt–Kuwait 4 847 → 4 021 km. Tests 1 352 grün, Lint ohne Fehler.
@@ -26,10 +31,10 @@ Nicht geprüft: zwei echte Geräte. Offen: nichts. Nächstes Paket: Z9.
 | (Z12) | Gewinnabgabe je Schwierigkeit (E137) und Zweitstrecken der KI (E138), Wunsch im Chat | erledigt (`balance/Z12-gewinnabgabe-zweitstrecken.md`); O114, O115 erledigt (E139); offen O116 |
 | (Z8) | Kopie „(other device)“ beim gleichzeitigen Speichern (O110 = A, E133) | erledigt (E141, `balance/Z8-andere-geraete.md`) |
 | (Z9) | Kuwait-Koordinaten (O111 = A, E134) | erledigt (`balance/Z9-kuwait.md`) |
-| (Z10) | Paket „Bedienung“ (O112 = A, E135) | **als Nächstes** |
+| (Z10) | Paket „Bedienung“ (O112 = A, E135) | erledigt (E143, `balance/Z10-bedienung.md`) |
 | (Z11) | Supabase-SQL (O113 = A, E136): Claude liefert `supabase/schema.sql`, ein Mensch führt es aus | offen |
 
-Nächstes Paket: Z10 (O112, Bedienung). Danach Z11.
+Nächstes Paket: Z11.
 
 Stand: 30.11.2026 · **O114 und O115 erledigt** (E139): Hard-Abgabe milder (freie Marge 8 %, höchstens 60 %); damit
 Hard ÷ Easy im Mittel 29 % (Ergebnis) / 32 % (Firmenwert), im Band E125; keine Pleite. KI-Modernisierung zählt alle
