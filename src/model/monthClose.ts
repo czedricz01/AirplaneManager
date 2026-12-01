@@ -22,6 +22,7 @@ import {
   MINUTES_PER_WEEK,
   OWNER_TIER,
   RANK_AVERAGE_MONTHS,
+  AIRCRAFT_CLASSES,
   BANKRUPTCY_OVERDRAWN_MONTHS,
   REPORT_HISTORY_MONTHS,
   RIVAL_REPORT_MONTHS,
@@ -54,7 +55,7 @@ import {
   type LandingAircraft,
   type PassengerCostParts,
 } from './costs';
-import { airportUpkeep, ownerFeeIncome as ownerFeeIncomeOf, slotRent, type PerAircraftClass } from './airportCosts';
+import { airportUpkeep, expandAirports, ownerFeeIncome as ownerFeeIncomeOf, slotRent, type PerAircraftClass } from './airportCosts';
 import {
   aircraftShare,
   campaignCost,
@@ -505,6 +506,8 @@ export interface ModelState {
   readonly badLuck: boolean;
   /** Weiterverkaufte Flugzeuge im Gebrauchtmarkt (8.11). */
   readonly resold: readonly ResoldPlane[];
+  /** Ausbau-Stufen (0 … 4) der Flughäfen: Slot-Grenze und Slot-Preise dort wachsen je Stufe um 25 %; fehlt = 0. */
+  readonly slotExpansions?: Readonly<Record<string, number>>;
   readonly companies: readonly CompanyState[];
   /** Typen-Katalog (Käufe der KI, 7.11); fehlt = keine Käufe. */
   readonly catalog?: readonly CatalogType[];
@@ -3021,10 +3024,22 @@ function transition(state: ModelState, sold: readonly ResoldPlane[]): { readonly
   if (roll.randomEvent) news.push({ companyId: '', kind: 'randomEvent', subject: roll.randomEvent.title });
   if (roll.staffStrike && staffCompany) news.push({ companyId: staffCompany.id, kind: 'staffStrike' });
 
+  // Flughäfen mit weniger als 1 % freien Slots werden ausgebaut (+25 % Slots, +25 % Slot-Preis, höchstens 4 Stufen).
+  const heldSlots: Record<string, number> = {};
+  for (const c of companies) {
+    for (const [id, h] of Object.entries(c.airports)) {
+      heldSlots[id] = (heldSlots[id] ?? 0) + sum(AIRCRAFT_CLASSES.map((cls) => h.slots[cls] ?? 0));
+    }
+  }
+  const sizes: Record<string, number> = {};
+  for (const id of Object.keys(heldSlots)) if (state.airports[id]) sizes[id] = state.airports[id].size;
+  const slotExpansions = expandAirports(heldSlots, sizes, state.slotExpansions);
+
   return {
     state: {
       ...state,
       month: next,
+      ...(Object.keys(slotExpansions).length > 0 ? { slotExpansions } : {}),
       randomEvents: roll.randomEvent ? [...state.randomEvents, roll.randomEvent] : state.randomEvents,
       disruptions: roll.disruptions,
       badLuck: roll.badLuck,

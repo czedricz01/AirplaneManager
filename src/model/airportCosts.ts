@@ -22,6 +22,9 @@ import {
   SELF_DESK_FROM,
   SLOT_PRICE_1960,
   SLOT_RENT_1960,
+  SLOT_EXPANSION_MAX,
+  SLOT_EXPANSION_SHARE,
+  SLOT_EXPANSION_TRIGGER_FREE_SHARE,
   SLOT_RESALE_SHARE,
   SLOTS_PER_AIRPORT_LEVEL,
   STAND_RENT_1960,
@@ -53,8 +56,46 @@ function perClass<T>(table: Readonly<Record<AircraftClass, T>>, cls: AircraftCla
  * Höchstzahl der Slots an einem Flughafen, alle Arten und alle Gesellschaften zusammen:
  * `SLOTS_PER_AIRPORT_LEVEL × Flughafengröße`. Ein Slot = ein Abflug je Woche (1.6, E50). SPEZIFIKATION 5.10.
  */
-export function slotLimit(airportSize: number): number {
-  return SLOTS_PER_AIRPORT_LEVEL * airportSize;
+export function slotLimit(airportSize: number, expansions = 0): number {
+  return Math.round(SLOTS_PER_AIRPORT_LEVEL * airportSize * slotExpansionFactor(expansions));
+}
+
+/**
+ * Faktor eines Flughafens nach `expansions` Ausbauten: `1 + 0,25 × Ausbauten` (additiv, höchstens 4 Ausbauten, also
+ * höchstens 2,0). Gilt für die Slot-Grenze und für Kauf- und Verkaufspreis eines Slots dort (nicht für die Miete).
+ */
+export function slotExpansionFactor(expansions: number): number {
+  const n = Math.min(SLOT_EXPANSION_MAX, Math.max(0, Math.floor(expansions) || 0));
+  return 1 + SLOT_EXPANSION_SHARE * n;
+}
+
+/**
+ * Neue Ausbau-Stufen nach einem Monat: Ein Flughafen mit weniger als 1 % freien Slots (`frei < 1 % × Grenze`) und
+ * weniger als 4 Ausbauten wird um eine Stufe ausgebaut. Je Monat höchstens eine Stufe je Flughafen.
+ *
+ * @param held Belegte (gekaufte) Slots aller Gesellschaften je Flughafen.
+ * @param sizes Größe je Flughafen (`ModelAirport.size`).
+ * @param current Bisherige Stufen; fehlt = 0.
+ * @returns `current`, wenn nichts ausgebaut wird (dasselbe Objekt), sonst eine Kopie.
+ */
+export function expandAirports(
+  held: Readonly<Record<string, number>>,
+  sizes: Readonly<Record<string, number>>,
+  current: Readonly<Record<string, number>> = {},
+): Readonly<Record<string, number>> {
+  let next: Record<string, number> | undefined;
+  for (const id of Object.keys(held).sort()) {
+    const size = sizes[id];
+    if (size === undefined) continue;
+    const n = current[id] ?? 0;
+    if (n >= SLOT_EXPANSION_MAX) continue;
+    const limit = slotLimit(size, n);
+    if (limit - held[id] < SLOT_EXPANSION_TRIGGER_FREE_SHARE * limit) {
+      next ??= { ...current };
+      next[id] = n + 1;
+    }
+  }
+  return next ?? current;
 }
 
 /** Eine Strecke einer Gesellschaft für das Zählen von Abflügen (Slots, 1.6). */
@@ -99,8 +140,14 @@ export function slotPrice(
   month: number,
   completedResearch: readonly string[] = [],
   milestoneSlotFactor = 1,
+  expansions = 0,
 ): number {
-  return atCost(perClass(SLOT_PRICE_1960, cls), month) * researchCostFactor('slots', completedResearch) * milestoneSlotFactor;
+  return (
+    atCost(perClass(SLOT_PRICE_1960, cls), month) *
+    researchCostFactor('slots', completedResearch) *
+    milestoneSlotFactor *
+    slotExpansionFactor(expansions)
+  );
 }
 
 /** Verkaufserlös eines Slots: `SLOT_RESALE_SHARE × slotPrice` des Verkaufsmonats. SPEZIFIKATION 5.10. */
@@ -109,8 +156,9 @@ export function slotResalePrice(
   month: number,
   completedResearch: readonly string[] = [],
   milestoneSlotFactor = 1,
+  expansions = 0,
 ): number {
-  return SLOT_RESALE_SHARE * slotPrice(cls, month, completedResearch, milestoneSlotFactor);
+  return SLOT_RESALE_SHARE * slotPrice(cls, month, completedResearch, milestoneSlotFactor, expansions);
 }
 
 /**

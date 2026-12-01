@@ -207,6 +207,7 @@ export function modelGame(g: AppGame, env: ModelEnv = defaultModelEnv()): ModelG
     disruptions: world.disruptions,
     badLuck: world.badLuck,
     resold: world.resold,
+    ...(world.slotExpansions ? { slotExpansions: world.slotExpansions } : {}),
     airports: env.airports,
     companies: [playerCompany(g, env), ...rivals.map((r) => r.company)],
     catalog: env.catalog.map(catalogType),

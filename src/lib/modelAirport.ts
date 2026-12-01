@@ -82,6 +82,8 @@ export interface AirportPricing {
   readonly milestoneSlotFactor: number;
   /** Gekaufte Slots aller KI je Flughafen (`rivalSlotsByAirport`). */
   readonly rivalSlots: Readonly<Record<string, number>>;
+  /** Ausbau-Stufen (0 … 4) je Flughafen (`WorldState.slotExpansions`); fehlt = keine Ausbauten. */
+  readonly expansions?: Readonly<Record<string, number>>;
 }
 
 /** Slots, die die KI je Flughafen gekauft hat (alle Arten, alle KI zusammen). Aufgelöste KI zählen nicht. */
@@ -122,31 +124,33 @@ export function slotCapacity(
   airportId: string,
   airportSize: number,
   infra: Pick<AirportInfrastructure, 'slots'> | undefined,
-  pricing: Pick<AirportPricing, 'rivalSlots'>,
+  pricing: Pick<AirportPricing, 'rivalSlots' | 'expansions'>,
 ): SlotCapacity {
-  const total = slotLimit(airportSize);
+  const total = slotLimit(airportSize, pricing.expansions?.[airportId] ?? 0);
   const own = ownSlots(infra);
   const rivals = pricing.rivalSlots[airportId] ?? 0;
   return { total, own, rivals, free: Math.max(0, total - own - rivals) };
 }
 
 /** Kaufpreis eines Slots heute (`slotPrice` mit Forschung und Meilensteinen). SPEZIFIKATION 5.10. */
-export function slotBuyPrice(kind: SlotKind, pricing: AirportPricing): number {
-  return slotPrice(SLOT_CLASS[kind], pricing.month, pricing.completedResearch, pricing.milestoneSlotFactor);
+export function slotBuyPrice(kind: SlotKind, pricing: AirportPricing, airportId?: string): number {
+  const expansions = airportId ? pricing.expansions?.[airportId] ?? 0 : 0;
+  return slotPrice(SLOT_CLASS[kind], pricing.month, pricing.completedResearch, pricing.milestoneSlotFactor, expansions);
 }
 
 /** Verkaufserlös eines Slots heute (`slotResalePrice`). SPEZIFIKATION 5.10. */
-export function slotSalePrice(kind: SlotKind, pricing: AirportPricing): number {
-  return slotResalePrice(SLOT_CLASS[kind], pricing.month, pricing.completedResearch, pricing.milestoneSlotFactor);
+export function slotSalePrice(kind: SlotKind, pricing: AirportPricing, airportId?: string): number {
+  const expansions = airportId ? pricing.expansions?.[airportId] ?? 0 : 0;
+  return slotResalePrice(SLOT_CLASS[kind], pricing.month, pricing.completedResearch, pricing.milestoneSlotFactor, expansions);
 }
 
 /**
  * Was ein Slot-Geschäft kostet: Kauf `amount × slotBuyPrice`, Verkauf (negatives `amount`) `amount × slotSalePrice`
  * (negativ = Geld kommt herein).
  */
-export function slotTradeCost(kind: SlotKind, amount: number, pricing: AirportPricing): number {
+export function slotTradeCost(kind: SlotKind, amount: number, pricing: AirportPricing, airportId?: string): number {
   if (amount === 0) return 0;
-  return amount * (amount > 0 ? slotBuyPrice(kind, pricing) : slotSalePrice(kind, pricing));
+  return amount * (amount > 0 ? slotBuyPrice(kind, pricing, airportId) : slotSalePrice(kind, pricing, airportId));
 }
 
 // ===========================================================================

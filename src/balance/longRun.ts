@@ -363,7 +363,7 @@ function slotStats(state: ModelState): { holdings: number; atCap: number; maxSha
     }
   }
   let maxShare = 0;
-  for (const [id, owned] of byAirport) maxShare = Math.max(maxShare, owned / slotLimit(state.airports[id]?.size ?? 1));
+  for (const [id, owned] of byAirport) maxShare = Math.max(maxShare, owned / slotLimit(state.airports[id]?.size ?? 1, state.slotExpansions?.[id] ?? 0));
   return { holdings, atCap, maxShare };
 }
 
