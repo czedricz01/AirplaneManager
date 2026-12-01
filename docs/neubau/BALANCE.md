@@ -1,5 +1,7 @@
 # Balance-Skript: Auswertung
 
+> Archiv des Neubaus (Funde 1–111). Neue Messungen und Funde ab 112: `docs/balance/LANGLAEUFE.md`, `docs/balance/STATUS.md`.
+
 Das Balance-Skript rechnet mit den Funktionen aus `src/model/` Beispielwerte für typische Strecken und Jahre und prüft
 die Balance-Regeln der Spezifikation. Es ändert keine Konstante. Ob eine Stellschraube geändert wird, entscheidet der
 Mensch (Fragen in `ENTSCHEIDUNGEN.md`, Abschnitt „Offen“).

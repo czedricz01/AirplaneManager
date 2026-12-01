@@ -1,5 +1,7 @@
 # Neubau des Rechenmodells
 
+> **Abgeschlossen am 01.12.2026 (E144).** Laufende Arbeit: Balance, siehe `docs/balance/README.md`.
+
 ## Ziel
 
 Die Spiellogik rechnet an mehreren Stellen widersprüchlich (Beispiele:
@@ -31,16 +33,10 @@ Oberfläche, Karte, Cloud-Spielstände, Flugzeug- und Flughafendaten bleiben.
 
 ## Eine Sitzung starten
 
-Neue Sitzung im Repository öffnen und schreiben:
+Der Neubau ist beendet. Für die Balance:
 
 ```
-Mach das nächste Paket aus docs/neubau/STATUS.md.
-```
-
-Oder gezielt:
-
-```
-Mach Paket 1.2 aus docs/neubau/STATUS.md.
+Mach das nächste Paket aus docs/balance/STATUS.md.
 ```
 
 `CLAUDE.md` im Hauptordner wird von Claude Code automatisch gelesen und verweist hierher.
