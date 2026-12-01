@@ -1239,14 +1239,26 @@ export default function App() {
     
     // Writes to this browser first and then to the cloud, so a save never depends
     // on the network. A failed upload is flagged and retried on the next sign-in.
-    const { meta, cloudOk } = await writeSave(userId, id, name, saveObj);
+    const { meta, cloudOk, conflict } = await writeSave(userId, id, name, saveObj);
     setCloudOnline(cloudOk);
 
     newSaves = [...newSaves.filter(sv => sv.id !== id), meta].sort((a, b) => b.timestamp - a.timestamp);
     setSaves(newSaves);
-    
-    setCurrentSaveId(id);
-    setCurrentSaveName(name);
+
+    // After a conflict this game goes on in the copy (meta), so that the next save
+    // does not replace the other device's game in the original slot.
+    setCurrentSaveId(meta.id);
+    setCurrentSaveName(meta.name);
+
+    if (conflict) {
+      logWarn('saves', `Slot ${conflict.slotId} was changed on another device; saved as ${meta.id}`);
+      setAppAlert(
+        `"${name}" was changed on another device since you loaded it. ` +
+        `To keep both games, this one was saved as "${meta.name}" and the original slot still holds the other device's game.`
+      );
+      setShowSaveMenu(false);
+      return;
+    }
 
     const where = userId ? (cloudOk ? ' (synced to your account)' : ' (saved locally — upload pending)') : '';
     if (!isAutosave) {

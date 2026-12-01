@@ -86,5 +86,5 @@ O106 (vor Z12): 1995 28–40 %, 1970 38 %.
 
 - O114: erledigt (Abschnitt 6, E139).
 - O115: erledigt (E139): Modernisierung zählt alle Strecken, `fitTripsToWeek` passt die Umläufe ein; 2 Tests.
-- O116: Hard 1970 mit optimierer nur 11 % von Easy (Hard-KI mit Zweitstrecken). Hinnehmen (A) oder Zweitstrecken
+- O116: **erledigt: A (E140).** Hard 1970 mit optimierer nur 11 % von Easy (Hard-KI mit Zweitstrecken). Hinnehmen (A) oder Zweitstrecken
   der Hard-KI auf 1 je Monat (B)? Empfehlung A: Firmenwert 24 %, im Plus, und Hard soll ein echter Gegner sein.

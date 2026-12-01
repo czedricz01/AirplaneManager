@@ -472,22 +472,110 @@ test('two devices: an offline save over a slot changed elsewhere is kept as a co
   assert.equal((await readSave(USER, 'slot1')).capital, 20, 'the slot itself now loads the phone\'s game');
 });
 
-test('Fund 102: two devices online at once: the later save replaces the earlier one without a warning', async () => {
-  // Documents today's behaviour (last writer wins); see docs/neubau/balance/Z4-cloud-spielstaende.md.
+test('Fund 102 (Z8): two devices online at once: the later save goes into a copy, nothing is lost', async () => {
+  const server = new FakeServer();
+  const laptop = { storage: new FakeStorage(), client: new FakeClient(server, USER) };
+  const phone = { storage: new FakeStorage(), client: new FakeClient(server, USER) };
+  useDevice(laptop);
+  await writeSave(USER, 'slot1', 'Game', small(1));
+  server.tick(60_000);
+  useDevice(phone);
+  await readSave(USER, 'slot1');
+  server.tick(60_000);
+  useDevice(laptop);
+  await writeSave(USER, 'slot1', 'Game', small(10));
+  server.tick(60_000);
+  useDevice(phone);
+  const result = await writeSave(USER, 'slot1', 'Game', small(20));
+  assert.equal(result.cloudOk, true);
+  assert.deepEqual(result.conflict, { slotId: 'slot1' });
+  assert.match(result.meta.id, /^slot1_other_/);
+  assert.equal(result.meta.name, 'Game (other device)');
+
+  const bySlot = new Map(server.rows.map(r => [r.slot_id, JSON.parse(r.payload).capital]));
+  assert.equal(bySlot.get('slot1'), 10, 'the laptop\'s game stays in the slot');
+  assert.equal(bySlot.get(result.meta.id), 20, 'the phone\'s game is kept as a copy');
+  assert.equal((await readSave(USER, 'slot1')).capital, 10, 'the slot loads the laptop\'s game on the phone too');
+  assert.equal((await readSave(USER, result.meta.id)).capital, 20);
+
+  // Saving again into the copy is no conflict.
+  server.tick(60_000);
+  const again = await writeSave(USER, result.meta.id, result.meta.name, small(21));
+  assert.equal(again.conflict, undefined);
+  assert.equal(server.rows.length, 2);
+});
+
+test('Z8: the same device saving over and over is never a conflict', async () => {
+  const server = new FakeServer();
+  useDevice({ storage: new FakeStorage(), client: new FakeClient(server, USER) });
+  for (let i = 1; i <= 3; i++) {
+    server.tick(60_000);
+    const r = await writeSave(USER, 'slot1', 'Game', small(i));
+    assert.equal(r.conflict, undefined);
+  }
+  assert.equal(server.rows.length, 1);
+  assert.equal(JSON.parse(server.rows[0].payload).capital, 3);
+});
+
+test('Z8: a device that never loaded or listed the slot writes as before (no known cloud time)', async () => {
+  const server = new FakeServer();
+  useDevice({ storage: new FakeStorage(), client: new FakeClient(server, USER) });
+  await writeSave(USER, 'slot1', 'Game', small(1));
+  server.tick(60_000);
+  useDevice({ storage: new FakeStorage(), client: new FakeClient(server, USER) });
+  const r = await writeSave(USER, 'slot1', 'Game', small(2));
+  assert.equal(r.conflict, undefined);
+  assert.equal(JSON.parse(server.rows[0].payload).capital, 2);
+});
+
+test('Z8: slot deleted on another device: the save simply recreates it', async () => {
   const server = new FakeServer();
   const laptop = { storage: new FakeStorage(), client: new FakeClient(server, USER) };
   const phone = { storage: new FakeStorage(), client: new FakeClient(server, USER) };
   useDevice(laptop);
   await writeSave(USER, 'slot1', 'Game', small(1));
   useDevice(phone);
+  await deleteSave(USER, 'slot1');
+  useDevice(laptop);
+  const r = await writeSave(USER, 'slot1', 'Game', small(2));
+  assert.equal(r.conflict, undefined);
+  assert.equal(server.rows.length, 1);
+});
+
+test('Z8: when the copy cannot be uploaded the other device\'s game is not overwritten; the later sync keeps an offline copy', async () => {
+  const server = new FakeServer();
+  const laptop = { storage: new FakeStorage(), client: new FakeClient(server, USER) };
+  const phone = { storage: new FakeStorage(), client: new FakeClient(server, USER) };
+  useDevice(laptop);
+  await writeSave(USER, 'slot1', 'Game', small(1));
+  server.tick(60_000);
+  useDevice(phone);
   await readSave(USER, 'slot1');
+  server.tick(60_000);
   useDevice(laptop);
   await writeSave(USER, 'slot1', 'Game', small(10));
+  server.tick(60_000);
+
   useDevice(phone);
-  const { cloudOk } = await writeSave(USER, 'slot1', 'Game', small(20));
-  assert.equal(cloudOk, true);
-  assert.equal(server.rows.length, 1);
-  assert.equal(JSON.parse(server.rows[0].payload).capital, 20, 'the laptop\'s progress (10) is gone');
+  // The check works, the write of the copy fails.
+  const real = phone.client.from.bind(phone.client);
+  (phone.client as any).from = (t: string) => {
+    const q: any = real(t);
+    const upsert = q.upsert.bind(q);
+    q.upsert = () => { q.then = (ok: any) => Promise.resolve({ data: null, error: { message: 'down' } }).then(ok); return q; };
+    void upsert;
+    return q;
+  };
+  const restore = quiet();
+  const r = await writeSave(USER, 'slot1', 'Game', small(20));
+  restore();
+  assert.equal(r.cloudOk, false);
+  assert.equal(r.meta.pendingSync, true);
+  assert.equal(JSON.parse(server.rows[0].payload).capital, 10, 'the laptop\'s game is untouched');
+
+  (phone.client as any).from = real;
+  assert.deepEqual(await syncPending(USER), { pushed: 0, conflicts: 1 });
+  assert.equal(JSON.parse(server.rows.find(r2 => r2.slot_id === 'slot1')!.payload).capital, 10);
 });
 
 test('every request names the signed-in player, and RLS hides other players\' rows', async () => {
