@@ -86,6 +86,7 @@ function modelExpenses(r: MonthlyReport): FinancialCategory[] {
     ]),
     ...section('income', 'Airport income', [{ label: 'Fees from rivals at owned airports', amount: num(b.hubIncome) }], 'net'),
     ...section('subsidy', 'Subsidy', [{ label: 'Subsidy', amount: num(b.subsidy) }], 'net'),
+    ...section('levy', 'Excess profit tax', [{ label: 'Tax on the margin above the free share', amount: num(b.profitLevy) }]),
   ];
 }
 

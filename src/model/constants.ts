@@ -135,6 +135,18 @@ export const DIFFICULTY_COST_FACTOR_EARLY: Readonly<Record<Difficulty, number>> 
   Normal: 1,
   Hard: 1.05,
 };
+/**
+ * Gewinnabgabe des Spielers („Excess profit tax“, E137, Wunsch im Chat 30.11.2026): Vom Betriebsergebnis über
+ * `free` × Erlös geht ein Teil ab. Der Satz steigt mit der Marge über `free` gerade von 0 bis `maxRate` (erreicht nach
+ * `ramp` Prozentpunkten) und bleibt dann. Bis `free` und bei Verlust: nichts. Jeder Dollar mehr Ergebnis bleibt zu
+ * mindestens `1 − maxRate` erhalten. Nur der Spieler; die KI zahlt nie (wie E87). SPEZIFIKATION 5.16a.
+ */
+export const PROFIT_LEVY: Readonly<Record<Difficulty, { readonly free: number; readonly maxRate: number; readonly ramp: number }>> = {
+  Easy: { free: 0.15, maxRate: 0.4, ramp: 0.25 },
+  Normal: { free: 0.1, maxRate: 0.55, ramp: 0.2 },
+  Hard: { free: 0.08, maxRate: 0.6, ramp: 0.15 },
+};
+
 /** Erstes Jahr, in dem der frühe Kosten-Faktor zu wandern beginnt (E112). */
 export const DIFFICULTY_COST_EARLY_UNTIL = 1980;
 /** Jahre, in denen der Kosten-Faktor vom frühen zum späten Wert wandert (E112, R5: keine Sprünge). */
@@ -1776,7 +1788,16 @@ export interface RivalStrengthDef {
    * es nicht. Die KI gründet nie am Drehkreuz des Spielers (7.7). 7.9.
    */
   readonly contestBusyPairs: boolean;
+  /**
+   * Zweitstrecken je Monat (E138, Wunsch im Chat 30.11.2026): So viele Flugzeuge, die schon fliegen, aber weniger als
+   * `RIVAL_FILL_BELOW` der Woche belegt sind, bekommen eine Planung für eine weitere Strecke in der freien Zeit
+   * (dieselbe Planung wie 7.9, mit den belegten Minuten). 0 = nie. 7.9.
+   */
+  readonly fillPerMonth: number;
 }
+
+/** Flugzeuge mit weniger als diesem Anteil der Woche belegt suchen eine Zweitstrecke (E138). SPEZIFIKATION 7.9. */
+export const RIVAL_FILL_BELOW = 0.8;
 
 /** KI-Stärken (früher `src/lib/aiSimulation.ts`, entfernt in 5.2b). Startwerte (3.9). SPEZIFIKATION 7.3. */
 export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> = {
@@ -1791,6 +1812,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     openWithoutProfitChance: 0.5,
     buyAffordableType: false,
     contestBusyPairs: false,
+    fillPerMonth: 0,
   },
   normal: {
     startCash1960: 80_000_000,
@@ -1803,6 +1825,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     openWithoutProfitChance: 0,
     buyAffordableType: false,
     contestBusyPairs: false,
+    fillPerMonth: 1,
   },
   hard: {
     startCash1960: 160_000_000,
@@ -1815,6 +1838,7 @@ export const RIVAL_STRENGTH: Readonly<Record<RivalStrength, RivalStrengthDef>> =
     openWithoutProfitChance: 0,
     buyAffordableType: true,
     contestBusyPairs: true,
+    fillPerMonth: 2,
   },
 };
 

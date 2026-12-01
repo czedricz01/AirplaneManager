@@ -19,9 +19,11 @@ import {
   SUBSIDY_HIGH_UNTIL,
   SUBSIDY_LOW_1960,
   SUBSIDY_LOW_FROM,
+  PROFIT_LEVY,
   WEEKS_PER_MONTH,
   type CabinClass,
   type CampaignLevel,
+  type Difficulty,
 } from './constants';
 import type { PassengerCostParts } from './costs';
 import type { FleetValueResultParts } from './fleet';
@@ -238,6 +240,8 @@ export interface MonthlyCostsInput {
   readonly ownerFeeIncome: readonly number[];
   /** Zuschuss des Monats (`subsidyIncome`, 7.14); fehlt = 0. */
   readonly subsidy?: number;
+  /** Gewinnabgabe (5.16a, E137): Monatserlös und Schwierigkeit des Spielers; fehlt (KI) = keine Abgabe. */
+  readonly profitLevy?: { readonly revenue: number; readonly difficulty: Difficulty };
 }
 
 /** Kosten der Gesellschaft im Monat, nach den Zeilen des Berichts. Kosten positiv; `airportIncome` mindert. */
@@ -263,7 +267,9 @@ export interface MonthlyCosts {
   readonly airportIncome: number;
   /** Zeile „Subsidy“ (7.14; positiv, wird abgezogen); 0 ohne Zuschuss. */
   readonly subsidy: number;
-  /** Σ Kosten − `airportIncome` − `subsidy`. */
+  /** Zeile „Excess profit tax“ (5.16a, E137); 0 für die KI und ohne Gewinn über der freien Marge. */
+  readonly profitLevy: number;
+  /** Σ Kosten − `airportIncome` − `subsidy` (mit `profitLevy`). */
   readonly total: number;
 }
 
@@ -308,6 +314,11 @@ export function monthlyCosts(input: MonthlyCostsInput): MonthlyCosts {
     damages -
     airportIncome -
     subsidy;
+  // 5.16a: Grundlage ist das zahlungswirksame Ergebnis (ohne Abschreibung und Flugzeug-Geschäfte); es hängt nicht
+  // von Lieferungen oder Zwangsverkäufen im Abschluss ab, so zahlt die Buchung dieselbe Abgabe, die der Bericht zeigt.
+  const levy = input.profitLevy
+    ? profitLevy(input.profitLevy.revenue, input.profitLevy.revenue - (total - depreciation - aircraftTrades), input.profitLevy.difficulty)
+    : 0;
   return {
     fuel,
     crew,
@@ -325,8 +336,33 @@ export function monthlyCosts(input: MonthlyCostsInput): MonthlyCosts {
     damages,
     airportIncome,
     subsidy,
-    total,
+    profitLevy: levy,
+    total: total + levy,
   };
+}
+
+// ---------------------------------------------------------------------------
+// 5.16a Gewinnabgabe (E137)
+// ---------------------------------------------------------------------------
+
+/**
+ * Gewinnabgabe des Spielers im Monat („Excess profit tax“): Marge `m = basis / revenue`; über der freien Marge
+ * `free` steigt der Satz gerade bis `maxRate` (nach `ramp` Prozentpunkten), die Abgabe ist die Fläche darunter:
+ * `x = m − free`; Anteil am Erlös `maxRate × x² / (2 × ramp)` bis `x = ramp`, danach
+ * `maxRate × ramp / 2 + maxRate × (x − ramp)`. Ohne Erlös, ohne Gewinn oder bis `free`: 0. Stetig (R5); das
+ * Ergebnis nach Abgabe steigt mit dem Ergebnis davor immer (mindestens `1 − maxRate` je Dollar), ein Verlust
+ * wird also nie größer. SPEZIFIKATION 5.16a.
+ *
+ * @param revenue Monatserlös (4.9).
+ * @param basis Monatsergebnis ohne Abschreibung und Flugzeug-Geschäfte, vor der Abgabe.
+ */
+export function profitLevy(revenue: number, basis: number, difficulty: Difficulty): number {
+  if (!(revenue > 0) || !(basis > 0)) return 0;
+  const { free, maxRate, ramp } = PROFIT_LEVY[difficulty];
+  const x = basis / revenue - free;
+  if (x <= 0) return 0;
+  const share = x < ramp ? (maxRate * x * x) / (2 * ramp) : (maxRate * ramp) / 2 + maxRate * (x - ramp);
+  return share * revenue;
 }
 
 // ---------------------------------------------------------------------------

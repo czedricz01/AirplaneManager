@@ -98,6 +98,7 @@ import {
   type RivalRouteView,
   type RivalSlotState,
   type TargetCandidate,
+  fitTripsToWeek,
 } from './rivalMonth';
 
 const near = (a: number, b: number, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} ≠ ${b}`);
@@ -876,5 +877,23 @@ describe('Abschnitt 7.17 Wirkung auf den Spieler und Anzeige', () => {
     assert.equal(departuresAt(routes, 'C'), 14);
     assert.equal(departuresOnPair(routes, 'B', 'A'), 10);
     assert.equal(departuresOnPair(routes, 'B', 'C'), 0);
+  });
+});
+
+describe('Abschnitt 7.11 Modernisierung mit Zweitstrecken (O115)', () => {
+  it('7.11: Umläufe mehrerer Strecken werden der Reihe nach in die Woche eingepasst', () => {
+    // 10 080 Minuten: 40 × 200 = 8 000, danach passen noch 6 Umläufe à 300 (1 800), die dritte Strecke gar nicht.
+    assert.deepEqual(
+      fitTripsToWeek([
+        { cycleMinutes: 200, weeklyFrequency: 40 },
+        { cycleMinutes: 300, weeklyFrequency: 10 },
+        { cycleMinutes: 500, weeklyFrequency: 3 },
+      ]),
+      [40, 6, 0],
+    );
+  });
+
+  it('7.11: was in die Woche passt, bleibt unverändert', () => {
+    assert.deepEqual(fitTripsToWeek([{ cycleMinutes: 300, weeklyFrequency: 14 }, { cycleMinutes: 200, weeklyFrequency: 7 }]), [14, 7]);
   });
 });

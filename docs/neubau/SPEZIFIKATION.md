@@ -191,6 +191,8 @@ Neue Namen nach E9. Die Oberfläche nutzt die englischen Namen; der Code dieselb
   (`DIFFICULTY_COST_RAMP_YEARS` = 5, keine Sprünge wie R5) zum späten Wert. Wirkt auf den Flugbetrieb des
   Spielers (Treibstoff 5.3, Besatzung 5.4, Landung 5.5) und auf die Kosten je Fluggast (Verpflegung, Gebühren,
   Frequent flyer; 5.8). Abschluss und Planer rechnen damit gleich (R2). Nicht auf Flugzeug-Unterhalt, Abschreibung, Slots und Flughafen-Kosten (feste Kosten der Gesellschaft).
+- **Gewinnabgabe** (E137): `profitLevy` (5.16a) mit `PROFIT_LEVY` je Stufe; Easy wenig, Hard viel. Wirkt nur auf
+  Gewinn über der freien Marge, nie auf einen Verlust.
 - **Pleite-Frist** (E93): `BANKRUPTCY_OVERDRAWN_MONTHS` Easy 12 · Normal 6 · Hard 3 überzogene Monatsenden in
   Folge (8.14).
 - Wirkt nicht auf: Preise, Marktpreis, Satisfaction, Ruf, Rang; nie auf die KI (sie rechnet mit Normal).
@@ -1815,6 +1817,22 @@ Alles je Gesellschaft und Flughafen, je Woche. Mieten sind Flughafen-Gebühren u
 - Regeln (Tests): kein Dollar zählt zweimal; 12 Monate gleicher Wochenkosten = Wochenkosten × 52,18 (W15);
   Planer-Strecken-Kosten = Kosten im Abschluss bei gleichem Stand (R2).
 
+### 5.16a Gewinnabgabe des Spielers (Code-Name: `profitLevy`, E137)
+
+- Bedeutung: Ab einer freien Marge wächst der Gewinn langsamer als der Erlös („Excess profit tax“). Hohe Gewinne
+  werden schwerer, ein Verlust wird nie größer.
+- Grundlage: `basis` = Monatserlös − (Kosten aus 5.16 ohne „Depreciation“ und „Aircraft trades“), vor der Abgabe.
+  Sie hängt nicht von Lieferungen oder Zwangsverkäufen im Abschluss ab (Buchung und Bericht zeigen dieselbe Abgabe).
+- Formel: `x = basis / Erlös − free`; Abgabe = Erlös × `maxRate × x² / (2 × ramp)` für `0 < x < ramp`, sonst
+  `maxRate × ramp / 2 + maxRate × (x − ramp)`; `x ≤ 0`, kein Erlös oder `basis ≤ 0` → 0. Der Grenzsatz steigt gerade
+  von 0 auf `maxRate`; je Dollar mehr Ergebnis bleiben mindestens `1 − maxRate`.
+- Werte `PROFIT_LEVY` (free / maxRate / ramp): Easy 15 % / 0,40 / 25 Pkt. · Normal 10 % / 0,55 / 20 Pkt. ·
+  Hard 8 % / 0,60 / 15 Pkt. (O114, E139)
+- Zeile „Excess profit tax“ in `monthlyCosts.profitLevy` (in `total`), zahlungswirksam. Nur der Spieler; die KI zahlt
+  nie (wie E87). Der Planer zeigt sie nicht (sie gilt für die ganze Gesellschaft, nicht je Strecke).
+- Regeln (Tests, `src/model/costTotals.test.ts`): 0 bei Verlust und bis `free`; stetig; Ergebnis nach Abgabe steigt
+  immer; Easy ≤ Normal < Hard; `monthlyCosts` ohne Angabe (KI) 0.
+
 ### 5.17 Gleiche Regeln für die KI (E44, E45)
 - Die KI zahlt **alle** Kosten aus 5.2–5.13 und 5.15 mit denselben Funktionen: Treibstoff, Besatzung,
   Landung, Check-in, Abfertigung, Verpflegung (sie füllt jede Mahlzeit, R14), Slots, Stände, Schalter,
@@ -2657,6 +2675,13 @@ der neutrale Wert. Die Liste ist eine Konstante im Modell, die Rivalen-Ansicht z
   (Widebody-Slots erst ab Flughafengröße 3, E78);
   Hard (Schätzfehler 0) wählt unter den bewerteten Plänen immer den mit dem höchsten erwarteten Gewinn; ein fremdes
   KI-Drehkreuz zählt doppelt, gleich wie viele Abflüge dort schon sind (E66).
+
+**Zweitstrecken (E138):** Nach den Eröffnungen für freie Flugzeuge plant die KI für bis zu `fillPerMonth`
+(Easy 0 · Normal 1 · Hard 2) fliegende Flugzeuge, die weniger als `RIVAL_FILL_BELOW` = 80 % der Woche belegt sind
+(das am wenigsten belegte zuerst), eine weitere Strecke mit derselben Planung; die belegten Minuten zählen
+(`rivalMaxRotations(…, busyMinutes)`), die Umläufe sind höchstens die freie Zeit. Eröffnet nur mit `mayOpenRoute`.
+Fahrpläne: Strecken desselben Flugzeugs fliegen nacheinander am Tag (`rivalSchedule(…, dayOffsetMinutes)`).
+Modernisierung prüft Reichweite und Pisten aller Strecken des Flugzeugs.
 
 ### 7.10 Slots, Schalter, Drehkreuze und Einrichtungen der KI
 - **Slots (E50, 1.6, 5.10):** Die KI kauft vor einer Eröffnung oder Erweiterung die fehlenden Slots an **beiden**
