@@ -1754,8 +1754,9 @@ export default function App() {
       completedResearch: career.research.done,
       milestoneSlotFactor: milestoneSlotFactor(milestones),
       rivalSlots: rivalSlotsByAirport(modelRivals({ rivals, aiAirlines }, ctx)),
+      expansions: modelWorld?.slotExpansions,
     };
-  }, [currentDateOffset, career.research.done, milestones, rivals, aiAirlines]);
+  }, [currentDateOffset, career.research.done, milestones, rivals, aiAirlines, modelWorld?.slotExpansions]);
 
   /**
    * The whole game as the model sees it (docs/neubau 4.5a, 4.5c): the same state the month close books with, so the

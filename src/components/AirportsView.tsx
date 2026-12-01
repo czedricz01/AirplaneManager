@@ -25,7 +25,7 @@ interface Props {
   onSelectAirport?: (airport: Airport) => void;
   airportManagement: Record<string, import('../lib/gameTypes').AirportInfrastructure>;
   /** The rivals' slots per airport and the month (model, E50): the free slots are what is left of the shared pool. */
-  pricing: Pick<AirportPricing, 'rivalSlots'>;
+  pricing: Pick<AirportPricing, 'rivalSlots' | 'expansions'>;
   /** Why an airport is closed at the airline's rank, or null when it is open; see airportAccess.ts. */
   airportLock?: (airport: Airport) => string | null;
   /** For "Sell unused slots": the timetable decides which slots are in use. Without `onSellSlots` no button. */

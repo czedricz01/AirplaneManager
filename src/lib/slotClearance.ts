@@ -61,7 +61,7 @@ export function planUnusedSlotSale(
       if (owned <= 0) continue;
       const used = getUsedWeeklySlots(routes as RouteLike[], fleetByReg, airportId, kind);
       if (owned <= used) continue;
-      const unitPrice = slotSalePrice(kind, pricing);
+      const unitPrice = slotSalePrice(kind, pricing, airportId);
       const result = applyInfrastructureChange({
         infra,
         type: 'slots',
@@ -141,7 +141,7 @@ export function planSlotPurchase(
     const available = need.kind === 'widebody' && !avail.widebodySlots
       ? 0
       : slotCapacity(need.airportId, size, infra, pricing).free;
-    const unitPrice = slotBuyPrice(need.kind, pricing);
+    const unitPrice = slotBuyPrice(need.kind, pricing, need.airportId);
     lines.push({ ...need, unitPrice, total: unitPrice * need.missing, available });
     if (available < need.missing) {
       reason ??= available === 0

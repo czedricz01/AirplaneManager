@@ -503,8 +503,15 @@ export function rivalSlotsToBuy(s: RivalSlotState, extra: number): number | null
 }
 
 /** Kaufpreis fehlender Slots an beiden Enden (5.10; die KI ohne Forschung und Meilensteine, 7.2). SPEZIFIKATION 7.10. */
-export function rivalSlotCost(missingA: number, missingB: number, cls: AircraftClass, month: number): number {
-  return (missingA + missingB) * slotPrice(cls, month);
+export function rivalSlotCost(
+  missingA: number,
+  missingB: number,
+  cls: AircraftClass,
+  month: number,
+  expansionsA = 0,
+  expansionsB = 0,
+): number {
+  return missingA * slotPrice(cls, month, [], 1, expansionsA) + missingB * slotPrice(cls, month, [], 1, expansionsB);
 }
 
 /**
@@ -1568,7 +1575,7 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
   const freeAtStart = (id: string) => {
     let free = freeAtStartMemo.get(id);
     if (free === undefined) {
-      free = slotLimit(airports[id].size) - sumOf(ctx.state.companies.map((c) => sumOf(AIRCRAFT_CLASSES.map((cls) => c.airports[id]?.slots[cls] ?? 0))));
+      free = slotLimit(airports[id].size, ctx.state.slotExpansions?.[id] ?? 0) - sumOf(ctx.state.companies.map((c) => sumOf(AIRCRAFT_CLASSES.map((cls) => c.airports[id]?.slots[cls] ?? 0))));
       freeAtStartMemo.set(id, free);
     }
     return free;
@@ -1676,7 +1683,14 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
         desks: { normal: deskType === 'normal' ? desks : 0, self: deskType === 'self' ? desks : 0 },
       };
     }
-    const slotCost = rivalSlotCost(missing[hub], missing[target], plane.aircraftClass, next);
+    const slotCost = rivalSlotCost(
+      missing[hub],
+      missing[target],
+      plane.aircraftClass,
+      next,
+      ctx.state.slotExpansions?.[hub] ?? 0,
+      ctx.state.slotExpansions?.[target] ?? 0,
+    );
     return { company: { ...base, aircraft: planes, routes: nextRoutes, airports: nextHoldings }, slotCost, missing, km };
   };
 
@@ -2150,7 +2164,7 @@ function rivalMonth(company: CompanyState, agent: RivalAgent, ctx: DecisionConte
       const history = [...(agent.slotFree?.[key] ?? []), Math.max(0, owned - usedBy(id, cls))].slice(-RIVAL_SLOT_IDLE_MONTHS);
       const n = idleSlotsToSell(history);
       if (n > 0) {
-        const proceeds = n * slotResalePrice(cls, next, company.inputs.completedResearch);
+        const proceeds = n * slotResalePrice(cls, next, company.inputs.completedResearch, 1, ctx.state.slotExpansions?.[id] ?? 0);
         cash += proceeds;
         holdings[id] = { ...h, slots: { ...h.slots, [cls]: owned - n } };
         say('slotsSold', `${id}|${cls}`, proceeds);

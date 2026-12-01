@@ -89,6 +89,8 @@ export interface WorldState {
   readonly disruptions: readonly Disruption[];
   readonly badLuck: boolean;
   readonly resold: readonly ResoldPlane[];
+  /** Ausbau-Stufen (0 … 4) der Flughäfen; fehlt in alten Spielständen = keine Ausbauten. */
+  readonly slotExpansions?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -310,7 +312,7 @@ export interface WorldContext {
  * und Text, solange das Modell dasselbe Ereignis führt.
  */
 export function applyModelWorld(
-  state: Pick<ModelState, 'seed' | 'randomEvents' | 'disruptions' | 'badLuck' | 'resold'>,
+  state: Pick<ModelState, 'seed' | 'randomEvents' | 'disruptions' | 'badLuck' | 'resold' | 'slotExpansions'>,
   before: Pick<WorldSource, 'world' | 'randomEvents' | 'disruptions'>,
   ctx: WorldContext,
 ): AppliedWorld {
@@ -322,9 +324,17 @@ export function applyModelWorld(
     w.randomEvents === state.randomEvents &&
     w.disruptions === disruptions &&
     w.badLuck === state.badLuck &&
-    w.resold === state.resold
+    w.resold === state.resold &&
+    w.slotExpansions === state.slotExpansions
       ? w
-      : { seed: state.seed, randomEvents: state.randomEvents, disruptions, badLuck: state.badLuck, resold: state.resold };
+      : {
+          seed: state.seed,
+          randomEvents: state.randomEvents,
+          disruptions,
+          badLuck: state.badLuck,
+          resold: state.resold,
+          ...(state.slotExpansions ? { slotExpansions: state.slotExpansions } : {}),
+        };
   const randomEvents = sameList(
     before.randomEvents,
     state.randomEvents.map((e) => before.randomEvents.find((b) => sameEvent(b, e)) ?? appWorldEvent(e)),

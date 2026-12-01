@@ -206,6 +206,7 @@ function pricingOf(g: Game): AirportPricing {
     completedResearch: g.career.research.done,
     milestoneSlotFactor: milestoneSlotFactor(g.milestones),
     rivalSlots: rivalSlotsByAirport((g.rivals ?? []) as RivalRecord[]),
+    expansions: g.modelWorld?.slotExpansions,
   };
 }
 
@@ -303,7 +304,7 @@ function airportCost(g: Game, id: string, kind: SlotKind, need: number): number 
     const pricing = pricingOf(g);
     const free = slotCapacity(id, a.level, infra ?? { level: 0, slots: { regional: 0, narrowbody: 0, widebody: 0 }, stands: {}, desks: { normal: 0, self: 0 } } as AirportInfrastructure, pricing).free;
     if (free < missing) return null;
-    cost += missing * slotBuyPrice(kind, pricing);
+    cost += missing * slotBuyPrice(kind, pricing, id);
   }
   return cost;
 }
@@ -321,7 +322,7 @@ function prepareAirport(g: Game, id: string, kind: SlotKind, need: number): void
     const r = applyInfrastructureChange({
       infra, type: 'slots', subType: kind, requestedAmount: missing, hubAutoUpgrade: (infra.level ?? 0) >= 2, autoBuyStands: !!infra.autoBuyStands,
       standsAvailable: infraAvailability(a.level, g.month).stands,
-      availableSlots: slotCapacity(id, a.level, infra, pricing).free, utilizedSlots: 0, costPerUnit: slotBuyPrice(kind, pricing),
+      availableSlots: slotCapacity(id, a.level, infra, pricing).free, utilizedSlots: 0, costPerUnit: slotBuyPrice(kind, pricing, id),
     });
     if (r.cost > 0) spend(g, r.cost, 'Slot Purchases');
     infra = r.infra;

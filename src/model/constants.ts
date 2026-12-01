@@ -1012,6 +1012,15 @@ export const TRANSFER_CHECKIN_SHARE = 0.5;
 /** Slots aller Arten und aller Gesellschaften je Größenstufe eines Flughafens (Alt-Code: nur in Ansichten, `src/components/AirportDetailView.tsx:128`). SPEZIFIKATION 5.10, E50. */
 export const SLOTS_PER_AIRPORT_LEVEL = 300;
 
+/** Ausbau eines vollen Flughafens: Anteil der Basis-Grenze, der je Ausbau dazukommt (additiv, +25 %). */
+export const SLOT_EXPANSION_SHARE = 0.25;
+
+/** Wie oft ein Flughafen höchstens ausgebaut wird. */
+export const SLOT_EXPANSION_MAX = 4;
+
+/** Ein Flughafen baut aus, wenn weniger als dieser Anteil seiner Slots frei ist (1 %). */
+export const SLOT_EXPANSION_TRIGGER_FREE_SHARE = 0.01;
+
 /** Kaufpreis eines Slots je Art in $ von 1960 (Alt-Code: `src/lib/financeUtils.ts:1715-1719`, ohne Index). SPEZIFIKATION 5.10. */
 export const SLOT_PRICE_1960: Readonly<Record<AircraftClass, number>> = {
   Regional: 25_000,

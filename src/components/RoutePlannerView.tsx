@@ -1372,7 +1372,7 @@ function RoutePlannerInner({
         </div>
         <div className="space-y-2">
           {slotKinds.map(k => (
-            <InfaRowSmall key={k} label={label[k]} count={infra.slots?.[k] || 0} used={getUsedWeeklySlots(a.id, k)} cost={slotBuyPrice(k, pricing)} costSuffix=" one-off" onBuy={(n, shift) => handleUpdateInfra(a.id, 'slots', k, n, shift)} />
+            <InfaRowSmall key={k} label={label[k]} count={infra.slots?.[k] || 0} used={getUsedWeeklySlots(a.id, k)} cost={slotBuyPrice(k, pricing, a.id)} costSuffix=" one-off" onBuy={(n, shift) => handleUpdateInfra(a.id, 'slots', k, n, shift)} />
           ))}
         </div>
 
@@ -1430,7 +1430,7 @@ function RoutePlannerInner({
      // Only slots have a one-off purchase price (model 5.10). Desks and stands are rented and show
      // up as weekly upkeep instead.
      const slotKind = subType as SlotKind;
-     const costPerUnit = type === 'slots' ? slotBuyPrice(slotKind, pricing) : 0;
+     const costPerUnit = type === 'slots' ? slotBuyPrice(slotKind, pricing, airportId) : 0;
 
      const infra = mgt[airportId] || { ...NO_INFRASTRUCTURE, level };
 
@@ -1461,7 +1461,7 @@ function RoutePlannerInner({
         availableSlots,
         utilizedSlots: type === 'slots' ? getUsedWeeklySlots(airportId, subType) : 0,
         costPerUnit,
-        refundPerUnit: type === 'slots' ? slotSalePrice(slotKind, pricing) : 0,
+        refundPerUnit: type === 'slots' ? slotSalePrice(slotKind, pricing, airportId) : 0,
      });
 
      if (result.actualAmount === 0) {

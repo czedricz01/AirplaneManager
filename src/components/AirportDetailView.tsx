@@ -180,8 +180,8 @@ export function AirportDetailView({
       standsAvailable: avail.stands,
       availableSlots,
       utilizedSlots: utilizedSlots[subType as 'regional' | 'narrowbody' | 'widebody'] || 0,
-      costPerUnit: type === 'slots' ? slotBuyPrice(slotKind, pricing) : 0,
-      refundPerUnit: type === 'slots' ? slotSalePrice(slotKind, pricing) : 0,
+      costPerUnit: type === 'slots' ? slotBuyPrice(slotKind, pricing, airport.id) : 0,
+      refundPerUnit: type === 'slots' ? slotSalePrice(slotKind, pricing, airport.id) : 0,
     });
 
     if (result.actualAmount === 0) {
@@ -356,10 +356,10 @@ export function AirportDetailView({
                   <div className="space-y-4">
                     <SectionLabel icon={<Plus size={12}/>} label="Flight Slots" />
                     <div className="grid grid-cols-1 gap-2">
-                        <InfaRow label="Regional" count={infrastructure.slots.regional} used={utilizedSlots.regional} showUtilBar={true} purchaseCost={slotBuyPrice('regional', pricing)} cost={costs.slotRent.regional} onBuy={(n, isShift) => buyItem('slots', 'regional', n, isShift)} />
-                        <InfaRow label="Narrowbody" count={infrastructure.slots.narrowbody} used={utilizedSlots.narrowbody} showUtilBar={true} purchaseCost={slotBuyPrice('narrowbody', pricing)} cost={costs.slotRent.narrowbody} onBuy={(n, isShift) => buyItem('slots', 'narrowbody', n, isShift)} />
+                        <InfaRow label="Regional" count={infrastructure.slots.regional} used={utilizedSlots.regional} showUtilBar={true} purchaseCost={slotBuyPrice('regional', pricing, airport.id)} cost={costs.slotRent.regional} onBuy={(n, isShift) => buyItem('slots', 'regional', n, isShift)} />
+                        <InfaRow label="Narrowbody" count={infrastructure.slots.narrowbody} used={utilizedSlots.narrowbody} showUtilBar={true} purchaseCost={slotBuyPrice('narrowbody', pricing, airport.id)} cost={costs.slotRent.narrowbody} onBuy={(n, isShift) => buyItem('slots', 'narrowbody', n, isShift)} />
                        {avail.widebodySlots && (
-                         <InfaRow label="Widebody" count={infrastructure.slots.widebody} used={utilizedSlots.widebody} showUtilBar={true} purchaseCost={slotBuyPrice('widebody', pricing)} cost={costs.slotRent.widebody} onBuy={(n, isShift) => buyItem('slots', 'widebody', n, isShift)} />
+                         <InfaRow label="Widebody" count={infrastructure.slots.widebody} used={utilizedSlots.widebody} showUtilBar={true} purchaseCost={slotBuyPrice('widebody', pricing, airport.id)} cost={costs.slotRent.widebody} onBuy={(n, isShift) => buyItem('slots', 'widebody', n, isShift)} />
                        )}
                     </div>
                   </div>
