@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { MapContainer, TileLayer, CircleMarker, Tooltip } from 'react-leaflet';
-import { Lock, X } from 'lucide-react';
+import { Lock, Search, X } from 'lucide-react';
 import { Airport, getAirportStats } from '../data/airports';
 import { formatNumber } from '../lib/format';
 import { MAP_CONGESTION_COLORS, MAP_YELLOW, TOKENS } from '../lib/theme';
@@ -37,6 +37,15 @@ export function HubPickerModal({ airports, maxLevel, rankTitle, year, selectedId
   const picked = byId.get(pickedId);
   const pickedStats = getAirportStats(picked, year);
   const pickedLocked = !!picked && picked.level > maxLevel;
+  const [search, setSearch] = useState('');
+  const matches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return airports
+      .filter(a => a.id.toLowerCase().includes(q) || a.name.toLowerCase().includes(q))
+      .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
+      .slice(0, 8);
+  }, [airports, search]);
   const lockedCount = useMemo(() => airports.filter(a => a.level > maxLevel).length, [airports, maxLevel]);
 
   return (
@@ -48,6 +57,34 @@ export function HubPickerModal({ airports, maxLevel, rankTitle, year, selectedId
         <button onClick={onClose} aria-label="Close" className="text-muted hover:text-accent transition-colors">
           <X size={20} />
         </button>
+      </div>
+
+      <div className="relative border-b border-line p-2">
+        <label className="flex items-center gap-2 bg-surface border border-line px-2">
+          <Search size={14} className="text-muted shrink-0" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search airport or code"
+            aria-label="Search airport"
+            className="w-full bg-transparent py-1.5 text-sm outline-none"
+          />
+        </label>
+        {matches.length > 0 && (
+          <ul className="absolute left-2 right-2 top-full z-[500] bg-raised border border-line max-h-64 overflow-auto">
+            {matches.map(a => (
+              <li key={a.id}>
+                <button
+                  onClick={() => { setPickedId(a.id); setSearch(''); }}
+                  className="w-full text-left px-2 py-1.5 text-sm hover:bg-surface flex justify-between gap-2"
+                >
+                  <span>{a.name} ({a.id})</span>
+                  <span className="text-muted">Level {a.level}{a.level > maxLevel ? ' · locked' : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       <div className="relative flex-1 min-h-0">

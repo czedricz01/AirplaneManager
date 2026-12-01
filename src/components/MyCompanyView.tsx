@@ -271,6 +271,9 @@ function MyCompanyViewImpl({
               <span className="block text-2xs text-muted mt-1">
                 appeal {demandEffect >= 0 ? '+' : ''}{(demandEffect * 100).toFixed(1)}%
               </span>
+              <span className="block text-2xs text-muted mt-1" title="Reputation moves toward half of your passenger satisfaction. With satisfaction below 100 it drifts down even while you make a profit.">
+                follows satisfaction
+              </span>
               <div className="w-full h-1 bg-raised mt-2 overflow-hidden">
                 <div
                   className={`h-full ${reputation >= 65 ? 'bg-good' : reputation < 40 ? 'bg-bad' : 'bg-accent'}`}
