@@ -8,8 +8,8 @@ Datum: 02.12.2026 · Art: Regeländerung, **keine Messung**.
 |---|---|---|
 | Commuter (Regional bis 60 Sitze) | offen | offen |
 | Regional (Regional über 60 Sitze) | Projekt ab Rang 1 | **offen von Anfang an** |
-| Small narrowbody (Narrowbody bis 130 Sitze) | zählte zu „Regional“ | **eigene Klasse, Projekt ab Rang 1 (Local Airline)** |
-| Narrowbody (über 130 Sitze) | Projekt ab Rang 2, brauchte Regional | Projekt ab Rang 2, braucht Small narrowbody |
+| Small narrowbody (Narrowbody bis 180 Sitze) | zählte zu „Regional“ | **eigene Klasse, Projekt ab Rang 1 (Local Airline)** |
+| Narrowbody (über 180 Sitze) | Projekt ab Rang 2, brauchte Regional | Projekt ab Rang 2, braucht Small narrowbody |
 
 Kette: Small narrowbody → Narrowbody → Widebody → Jumbo / Supersonic. Preis und Dauer von Small narrowbody
 sind die alten von `class-regional` (6 Monate, 2,1 Mio. $ von 1960).
@@ -33,3 +33,6 @@ sind die alten von `class-regional` (6 Monate, 2,1 Mio. $ von 1960).
 ## Prüfung
 
 `npm test`: 1359 ok, 0 Fehler. `npm run lint`: ohne Fehler.
+
+## Nachtrag E147
+Grenze Small narrowbody / Narrowbody auf 180 Sitze angehoben (Konstante `SMALL_NARROWBODY_MAX_SEATS`). Ungemessen.

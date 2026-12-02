@@ -373,11 +373,11 @@ describe('Abschnitt 6.7 Rang', () => {
 });
 
 describe('Abschnitt 6.8 Flugzeugklassen', () => {
-  it('6.8: Klassen wie im Alt-Code (Grenzen 60 / 130 / 500 Sitze, 1 000 km/h)', () => {
+  it('6.8: Klassen wie im Alt-Code (Grenzen 60 / 180 / 500 Sitze, 1 000 km/h)', () => {
     assert.equal(sizeClassOf({ class: 'Regional', capacity: 60, cruiseSpeed: 500 }), 'commuter');
     assert.equal(sizeClassOf({ class: 'Regional', capacity: 61, cruiseSpeed: 500 }), 'regional');
-    assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 130, cruiseSpeed: 850 }), 'smallNarrowbody');
-    assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 131, cruiseSpeed: 850 }), 'narrowbody');
+    assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 180, cruiseSpeed: 850 }), 'smallNarrowbody');
+    assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 181, cruiseSpeed: 850 }), 'narrowbody');
     assert.equal(sizeClassOf({ class: 'Widebody', capacity: 500, cruiseSpeed: 900 }), 'widebody');
     assert.equal(sizeClassOf({ class: 'Widebody', capacity: 501, cruiseSpeed: 900 }), 'jumbo');
     assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 128, cruiseSpeed: 2158 }), 'supersonic');

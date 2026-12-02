@@ -1348,7 +1348,7 @@ export const FREE_SIZE_CLASSES: readonly FreeSizeClass[] = ['commuter', 'regiona
 export const COMMUTER_MAX_SEATS = 60;
 
 /** Narrowbodies bis zu so vielen Sitzen sind „Small narrowbody“ (Projekt ab Rang Local Airline), darüber „Narrowbody“. */
-export const REGIONAL_JET_MAX_SEATS = 130;
+export const SMALL_NARROWBODY_MAX_SEATS = 180;
 
 /** Widebodies über so vielen Sitzen sind „Jumbo“ (Alt-Code: `src/lib/aircraftClasses.ts:46`). SPEZIFIKATION 6.8. */
 export const JUMBO_MIN_SEATS = 500;
