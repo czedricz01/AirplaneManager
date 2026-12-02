@@ -1762,6 +1762,46 @@ export default function App() {
    * The whole game as the model sees it (docs/neubau 4.5a, 4.5c): the same state the month close books with, so the
    * planner's forecast and the figures of the route list, the route detail and the map are the close's (R2).
    */
+  /**
+   * Airport layout as the forecasts need it: the slots are zeroed. Buying or selling slots changes neither the route
+   * figures, nor the network, nor any planner forecast (measured: identical results), but it used to rebuild the whole
+   * network calculation (about 0.6 s with 145 routes and 24 rivals). The key keeps the object, and so the forecast,
+   * unchanged while only slots change.
+   */
+  const forecastMgmtRef = React.useRef<{ key: string; value: Record<string, AirportInfrastructure> } | null>(null);
+  const forecastMgmt = useMemo(() => {
+    const value: Record<string, AirportInfrastructure> = {};
+    for (const [id, infra] of Object.entries(airportManagement)) value[id] = { ...infra, slots: { regional: 0, narrowbody: 0, widebody: 0 } };
+    const key = JSON.stringify(value);
+    if (forecastMgmtRef.current?.key === key) return forecastMgmtRef.current.value;
+    forecastMgmtRef.current = { key, value };
+    return value;
+  }, [airportManagement]);
+
+  /**
+   * The same model state for the forecasts (route figures, planner, fares). It leaves out what they do not read:
+   * cash, the month's one-off spending and the slots, so a purchase does not recompute the network. Cash and slot
+   * value for the company worth come from `plannerModel` below.
+   */
+  const forecastModel = useMemo<PlannerModel | null>(() => {
+    if (view !== 'game') return null;
+    try {
+      const { state } = modelGame({
+        month: currentDateOffset, startMonth: startDateOffset, airlineCode, brandingColor: branding.color, selectedHub, difficulty, aiDifficulty, aiAirlinesCount,
+        capital, monthlyCapex, ledgerValues, overdrawnMonths, fleet, routes, airportManagement: forecastMgmt, reputation, profitStreak, staff, marketing, eventChoices,
+        career, milestones, annualGoal, scenario, reportHistory, aiAirlines, rivals, modelWorld, randomEvents, disruptions
+      });
+      return { state, startMonth: startDateOffset };
+    } catch (error) {
+      logWarn('model', 'The game could not be read as a model state; the planner and the route list show no forecast', error);
+      return null;
+    }
+    // capital, monthlyCapex and ledgerValues are left out on purpose (see above).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, currentDateOffset, startDateOffset, airlineCode, branding.color, selectedHub, difficulty, aiDifficulty, aiAirlinesCount,
+    overdrawnMonths, fleet, routes, forecastMgmt, reputation, profitStreak, staff, marketing, eventChoices,
+    career, milestones, annualGoal, scenario, reportHistory, aiAirlines, rivals, modelWorld, randomEvents, disruptions]);
+
   const plannerModel = useMemo<PlannerModel | null>(() => {
     if (view !== 'game') return null;
     try {
@@ -1861,14 +1901,14 @@ export default function App() {
    * month's fares, disruptions and connecting passengers. The route list, the route detail and the map read these.
    */
   const network = useMemo<PlayerMonth>(() => {
-    if (!plannerModel) return EMPTY_PLAYER_MONTH;
+    if (!forecastModel) return EMPTY_PLAYER_MONTH;
     try {
-      return playerMonth(plannerModel.state);
+      return playerMonth(forecastModel.state);
     } catch (error) {
       logWarn('model', 'The routes could not be priced by the model; the route list shows no forecast', error);
       return EMPTY_PLAYER_MONTH;
     }
-  }, [plannerModel]);
+  }, [forecastModel]);
   const routeMonths = network.routes;
 
   /** What the frequent-flyer programme costs this month at the current forecast, as the month close books it. */
@@ -2709,7 +2749,7 @@ export default function App() {
                           onUpdatePricingMany={handleUpdatePricingMany}
                           routeMonths={routeMonths}
                           routeTransfers={network.flowsByRoute}
-                          model={plannerModel}
+                          model={forecastModel}
                           rivalOffers={rivalOffers}
                           cancellations={routeCancellations}
                           airportManagement={airportManagement}
@@ -2898,7 +2938,7 @@ export default function App() {
                       <RoutePlannerView
                         debugMode={debugMode}
                         pricing={airportPricing}
-                        model={plannerModel}
+                        model={forecastModel}
                         airports={airports}
                         fleet={fleet}
                         routes={routes}
@@ -2929,7 +2969,7 @@ export default function App() {
                       <RoutePlannerView
                         debugMode={debugMode}
                         pricing={airportPricing}
-                        model={plannerModel}
+                        model={forecastModel}
                         airports={airports}
                         fleet={fleet}
                         routes={routes}
@@ -2960,7 +3000,7 @@ export default function App() {
                       <RoutePlannerView
                         debugMode={debugMode}
                         pricing={airportPricing}
-                        model={plannerModel}
+                        model={forecastModel}
                         airports={airports}
                         fleet={fleet}
                         routes={routes}
