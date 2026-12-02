@@ -39,6 +39,7 @@ Mach das nächste Paket aus docs/balance/STATUS.md.
 | `LANGLAEUFE.md` | Alle Mess-Werkzeuge (Befehl, Dauer, Ausgabe), Verlauf aller bisherigen Messungen, Regeln für neue Läufe |
 | `ENTSCHEIDUNGEN.md` | Entscheidungen und offene Fragen der Balance-Phase (Nummern laufen weiter: E145 ff., O117 ff.) |
 | `berichte/` | Berichte der Balance-Pakete |
+| `spielstaende/` | Zahlen aus echten Spielen des Menschen (CSV, mit Skript `scripts/spielstand-extrakt.ts`); Beschreibung in `spielstaende/README.md` |
 
 Weiter gültig aus dem Neubau (nur lesen, wenn ein Paket sie nennt):
 
