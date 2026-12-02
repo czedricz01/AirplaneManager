@@ -101,7 +101,7 @@ describe('Abschnitt 6.9 Forschung', () => {
       assert.equal(project.price1960, cls.price1960);
     }
     assert.equal(researchProject('class-supersonic').requires, 'class-widebody');
-    assert.equal(researchProject('class-regional').requires, null);
+    assert.equal(researchProject('class-small-narrowbody').requires, null);
   });
 
   it('6.9: Preis ohne eigenen Preis = (1,2 + 1,3 × Rang) Mio. $, ungerundet; Dauer 3 + aufrunden(Rang / 2)', () => {
@@ -631,9 +631,9 @@ describe('Abschnitt 6.13 Startwerte', () => {
   it('6.13: Ruf 50; Normal ohne Forschung; höherer Startrang mit Klassen-Projekten; Free Mode alle Klassen', () => {
     assert.equal(START_REPUTATION, 50);
     assert.deepEqual(startingResearch(0), { done: [], active: [] });
-    assert.deepEqual(startingResearch(4).done, ['class-regional', 'class-narrowbody', 'class-widebody']);
+    assert.deepEqual(startingResearch(4).done, ['class-small-narrowbody', 'class-narrowbody', 'class-widebody']);
     const free = startingResearch(MAX_RANK);
-    assert.equal(openSizeClasses(free.done).size, 6);
+    assert.equal(openSizeClasses(free.done).size, 7);
     assert.equal(completedBonusResearch(free.done), 0);
   });
 

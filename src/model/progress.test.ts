@@ -376,16 +376,16 @@ describe('Abschnitt 6.8 Flugzeugklassen', () => {
   it('6.8: Klassen wie im Alt-Code (Grenzen 60 / 130 / 500 Sitze, 1 000 km/h)', () => {
     assert.equal(sizeClassOf({ class: 'Regional', capacity: 60, cruiseSpeed: 500 }), 'commuter');
     assert.equal(sizeClassOf({ class: 'Regional', capacity: 61, cruiseSpeed: 500 }), 'regional');
-    assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 130, cruiseSpeed: 850 }), 'regional');
+    assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 130, cruiseSpeed: 850 }), 'smallNarrowbody');
     assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 131, cruiseSpeed: 850 }), 'narrowbody');
     assert.equal(sizeClassOf({ class: 'Widebody', capacity: 500, cruiseSpeed: 900 }), 'widebody');
     assert.equal(sizeClassOf({ class: 'Widebody', capacity: 501, cruiseSpeed: 900 }), 'jumbo');
     assert.equal(sizeClassOf({ class: 'Narrowbody', capacity: 128, cruiseSpeed: 2158 }), 'supersonic');
   });
 
-  it('6.8: offen sind Commuter, erforschte Klassen und Klassen der eigenen Flotte; Free Mode alle', () => {
-    assert.deepEqual([...openSizeClasses([])], ['commuter']);
-    assert.deepEqual([...openSizeClasses(['class-regional'])].sort(), ['commuter', 'regional']);
+  it('6.8: offen sind Commuter, Regional, erforschte Klassen und Klassen der eigenen Flotte; Free Mode alle', () => {
+    assert.deepEqual([...openSizeClasses([])], ['commuter', 'regional']);
+    assert.deepEqual([...openSizeClasses(['class-small-narrowbody'])].sort(), ['commuter', 'regional', 'smallNarrowbody']);
     assert.ok(openSizeClasses([], ['widebody']).has('widebody'));
     assert.equal(openSizeClasses([], [], 'free').size, SIZE_CLASSES.length);
   });
@@ -394,8 +394,8 @@ describe('Abschnitt 6.8 Flugzeugklassen', () => {
     assert.deepEqual(
       Object.entries(CLASS_RESEARCH).map(([c, p]) => [c, p.rank, p.requires, p.months, p.price1960]),
       [
-        ['regional', 1, null, 6, 2_100_000],
-        ['narrowbody', 2, 'regional', 9, 8_400_000],
+        ['smallNarrowbody', 1, null, 6, 2_100_000],
+        ['narrowbody', 2, 'smallNarrowbody', 9, 8_400_000],
         ['widebody', 4, 'narrowbody', 12, 28_000_000],
         ['jumbo', 5, 'widebody', 18, 56_000_000],
         ['supersonic', 5, 'widebody', 24, 42_000_000],
@@ -403,12 +403,13 @@ describe('Abschnitt 6.8 Flugzeugklassen', () => {
     );
     assert.equal(classResearchChainMonths('supersonic'), 6 + 9 + 12 + 24);
     assert.equal(classResearchChainMonths('commuter'), 0);
+    assert.equal(classResearchChainMonths('regional'), 0);
   });
 
   it('6.8: jedes Projekt erscheint nicht früher als sein Vorgänger', () => {
     for (const project of Object.values(CLASS_RESEARCH)) {
       if (project.requires !== null) {
-        const before = CLASS_RESEARCH[project.requires as Exclude<SizeClass, 'commuter'>];
+        const before = CLASS_RESEARCH[project.requires as Exclude<SizeClass, 'commuter' | 'regional'>];
         assert.ok(before.rank <= project.rank);
       }
     }
@@ -416,13 +417,13 @@ describe('Abschnitt 6.8 Flugzeugklassen', () => {
 
   it('6.8: Spielstart mit höherem Rang: Klassen-Projekte bis zum Startrang fertig', () => {
     assert.deepEqual(startingClassResearch(0), []);
-    assert.deepEqual(startingClassResearch(2), ['class-regional', 'class-narrowbody']);
+    assert.deepEqual(startingClassResearch(2), ['class-small-narrowbody', 'class-narrowbody']);
     assert.equal(startingClassResearch(MAX_RANK).length, 5);
   });
 
   it('6.8: Erreichbarkeit: Dauer aller nötigen Projekte < letzter Liefermonat der Klasse (Start 1960)', () => {
     for (const sizeClass of SIZE_CLASSES) {
-      if (sizeClass === 'commuter') continue;
+      if (sizeClass === 'commuter' || sizeClass === 'regional') continue;
       const ready = classResearchChainMonths(sizeClass);
       const types = aircraftList.filter((a) => sizeClassOf(a) === sizeClass);
       assert.ok(types.length > 0, `keine Typen der Klasse ${sizeClass}`);

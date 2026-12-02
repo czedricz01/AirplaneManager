@@ -1333,15 +1333,21 @@ export const RANK_UNLOCKS: Readonly<Record<RankUnlock, number>> = {
 // ---------------------------------------------------------------------------
 
 /** Flugzeugklasse für Freischaltung und Forschung (6 Stufen nach Größe; nicht `AircraftClass` der Daten). SPEZIFIKATION 6.8. */
-export type SizeClass = 'commuter' | 'regional' | 'narrowbody' | 'widebody' | 'jumbo' | 'supersonic';
+export type SizeClass = 'commuter' | 'regional' | 'smallNarrowbody' | 'narrowbody' | 'widebody' | 'jumbo' | 'supersonic';
 
 /** Alle Flugzeugklassen, kleinste zuerst. SPEZIFIKATION 6.8. */
-export const SIZE_CLASSES: readonly SizeClass[] = ['commuter', 'regional', 'narrowbody', 'widebody', 'jumbo', 'supersonic'];
+export const SIZE_CLASSES: readonly SizeClass[] = ['commuter', 'regional', 'smallNarrowbody', 'narrowbody', 'widebody', 'jumbo', 'supersonic'];
+
+/** Klassen, die ohne Entwicklung von Anfang an offen sind (Startup fliegt jedes Regional-Flugzeug). */
+export type FreeSizeClass = 'commuter' | 'regional';
+
+/** Die Klassen ohne Klassen-Projekt. */
+export const FREE_SIZE_CLASSES: readonly FreeSizeClass[] = ['commuter', 'regional'];
 
 /** Regional-Flugzeuge bis zu so vielen Sitzen sind „Commuter“ (offen; Alt-Code: `src/lib/aircraftClasses.ts:55`). SPEZIFIKATION 6.8. */
 export const COMMUTER_MAX_SEATS = 60;
 
-/** Narrowbodies bis zu so vielen Sitzen zählen als „Regional“ (Alt-Code: `src/lib/aircraftClasses.ts:54`). SPEZIFIKATION 6.8. */
+/** Narrowbodies bis zu so vielen Sitzen sind „Small narrowbody“ (Projekt ab Rang Local Airline), darüber „Narrowbody“. */
 export const REGIONAL_JET_MAX_SEATS = 130;
 
 /** Widebodies über so vielen Sitzen sind „Jumbo“ (Alt-Code: `src/lib/aircraftClasses.ts:46`). SPEZIFIKATION 6.8. */
@@ -1370,9 +1376,9 @@ export interface ClassResearch {
  * Klassen-Projekte (Startwerte; Preise endgültig aus 3.9). Commuter ist ohne Projekt offen. Überschall braucht
  * Widebody statt Jumbo (E41). Preise × 0,7 mit E102 (Paket 5.4g; vorher 3 / 12 / 40 / 80 / 60 Mio. $). SPEZIFIKATION 6.8.
  */
-export const CLASS_RESEARCH: Readonly<Record<Exclude<SizeClass, 'commuter'>, ClassResearch>> = {
-  regional: { id: 'class-regional', title: 'Regional aircraft class', rank: 1, requires: null, months: 6, price1960: 2_100_000 },
-  narrowbody: { id: 'class-narrowbody', title: 'Narrowbody aircraft class', rank: 2, requires: 'regional', months: 9, price1960: 8_400_000 },
+export const CLASS_RESEARCH: Readonly<Record<Exclude<SizeClass, FreeSizeClass>, ClassResearch>> = {
+  smallNarrowbody: { id: 'class-small-narrowbody', title: 'Small narrowbody aircraft class', rank: 1, requires: null, months: 6, price1960: 2_100_000 },
+  narrowbody: { id: 'class-narrowbody', title: 'Narrowbody aircraft class', rank: 2, requires: 'smallNarrowbody', months: 9, price1960: 8_400_000 },
   widebody: { id: 'class-widebody', title: 'Wide-body aircraft class', rank: 4, requires: 'narrowbody', months: 12, price1960: 28_000_000 },
   jumbo: { id: 'class-jumbo', title: 'Jumbo aircraft class', rank: 5, requires: 'widebody', months: 18, price1960: 56_000_000 },
   supersonic: { id: 'class-supersonic', title: 'Supersonic aircraft class', rank: 5, requires: 'widebody', months: 24, price1960: 42_000_000 },
@@ -1533,7 +1539,7 @@ const CLASS_PROJECTS: readonly ResearchProjectDef[] = (Object.entries(CLASS_RESE
     title: project.title,
     kind: 'class',
     rank: project.rank,
-    requires: project.requires === null ? null : CLASS_RESEARCH[project.requires as Exclude<SizeClass, 'commuter'>].id,
+    requires: project.requires === null ? null : CLASS_RESEARCH[project.requires as Exclude<SizeClass, FreeSizeClass>].id,
     months: project.months,
     price1960: project.price1960,
     opens: sizeClass,

@@ -7,8 +7,8 @@
  * what the screen needs on top: the texts of a blocker, the projects of a rank, a checked saved state and the
  * class projects a starting fleet needs.
  */
-import { CLASS_RESEARCH, MAX_RANK, RESEARCH_PROJECTS, type ClassResearch, type ResearchProjectDef, type SizeClass } from '../model/constants';
-import { rankDef, researchProject, researchSlots, type ResearchBlocker, type ResearchState } from '../model/progress';
+import { MAX_RANK, RESEARCH_PROJECTS, type ClassResearch, type ResearchProjectDef, type SizeClass } from '../model/constants';
+import { classResearchOf, rankDef, researchProject, researchSlots, type ResearchBlocker, type ResearchState } from '../model/progress';
 import { formatCurrency } from './format';
 
 export type { ResearchState } from '../model/progress';
@@ -67,8 +67,9 @@ export function projectsForClasses(classes: ReadonlySet<SizeClass>): string[] {
   const out = new Set<string>();
   for (const sizeClass of classes) {
     let current: SizeClass | null = sizeClass;
-    while (current !== null && current !== 'commuter') {
-      const project: ClassResearch = CLASS_RESEARCH[current];
+    while (current !== null) {
+      const project: ClassResearch | null = classResearchOf(current);
+      if (project === null) break;
       out.add(project.id);
       current = project.requires;
     }

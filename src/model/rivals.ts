@@ -240,7 +240,7 @@ export function rivalCabin(personality: RivalPersonality, aircraft: SizeClassInp
   const fit: CabinFit = { ...base, extras: deliverableExtras(def.extras, base) };
   const space = cabinSpace(fit);
   const sizeClass = sizeClassOf(aircraft);
-  const economyOnly = sizeClass === 'commuter' || sizeClass === 'regional';
+  const economyOnly = sizeClass === 'commuter' || sizeClass === 'regional' || sizeClass === 'smallNarrowbody';
 
   const interiors = {} as Record<CabinClass, ClassInterior>;
   for (const c of CABIN_CLASSES) {
