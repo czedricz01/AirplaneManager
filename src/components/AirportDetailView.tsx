@@ -1,3 +1,4 @@
+import { bulkClickFactor, BULK_CLICK_HINT } from '../lib/bulkClick';
 import { clickOnKey } from '../lib/a11y';
 import { AircraftLink, AirportLink, RouteLink } from './ui/EntityLink';
 import React, { useMemo } from 'react';
@@ -155,8 +156,8 @@ export function AirportDetailView({
 
   // Only slots carry a one-off purchase price (model 5.10). Desks and stands are rented: their
   // cost shows up as weekly upkeep (airportCosts), never as an upfront charge.
-  const buyItem = (type: 'slots' | 'desks' | 'stands', subType: string, amount: number, isShift?: boolean) => {
-    let requestedAmount = amount * (isShift ? 10 : 1);
+  const buyItem = (type: 'slots' | 'desks' | 'stands', subType: string, amount: number, factor = 1) => {
+    let requestedAmount = amount * factor;
     const unit = type === 'slots' ? 'slot' : type === 'stands' ? 'stand' : 'desk';
     const plural = (n: number) => `${Math.abs(n)} ${unit}${Math.abs(n) === 1 ? '' : 's'}`;
 
@@ -356,10 +357,10 @@ export function AirportDetailView({
                   <div className="space-y-4">
                     <SectionLabel icon={<Plus size={12}/>} label="Flight Slots" />
                     <div className="grid grid-cols-1 gap-2">
-                        <InfaRow label="Regional" count={infrastructure.slots.regional} used={utilizedSlots.regional} showUtilBar={true} purchaseCost={slotBuyPrice('regional', pricing, airport.id)} cost={costs.slotRent.regional} onBuy={(n, isShift) => buyItem('slots', 'regional', n, isShift)} />
-                        <InfaRow label="Narrowbody" count={infrastructure.slots.narrowbody} used={utilizedSlots.narrowbody} showUtilBar={true} purchaseCost={slotBuyPrice('narrowbody', pricing, airport.id)} cost={costs.slotRent.narrowbody} onBuy={(n, isShift) => buyItem('slots', 'narrowbody', n, isShift)} />
+                        <InfaRow label="Regional" count={infrastructure.slots.regional} used={utilizedSlots.regional} showUtilBar={true} purchaseCost={slotBuyPrice('regional', pricing, airport.id)} cost={costs.slotRent.regional} onBuy={(n, factor) => buyItem('slots', 'regional', n, factor)} />
+                        <InfaRow label="Narrowbody" count={infrastructure.slots.narrowbody} used={utilizedSlots.narrowbody} showUtilBar={true} purchaseCost={slotBuyPrice('narrowbody', pricing, airport.id)} cost={costs.slotRent.narrowbody} onBuy={(n, factor) => buyItem('slots', 'narrowbody', n, factor)} />
                        {avail.widebodySlots && (
-                         <InfaRow label="Widebody" count={infrastructure.slots.widebody} used={utilizedSlots.widebody} showUtilBar={true} purchaseCost={slotBuyPrice('widebody', pricing, airport.id)} cost={costs.slotRent.widebody} onBuy={(n, isShift) => buyItem('slots', 'widebody', n, isShift)} />
+                         <InfaRow label="Widebody" count={infrastructure.slots.widebody} used={utilizedSlots.widebody} showUtilBar={true} purchaseCost={slotBuyPrice('widebody', pricing, airport.id)} cost={costs.slotRent.widebody} onBuy={(n, factor) => buyItem('slots', 'widebody', n, factor)} />
                        )}
                     </div>
                   </div>
@@ -394,14 +395,14 @@ export function AirportDetailView({
                            label="NB Gate Stand" 
                            count={hubAutoUpgrade ? infrastructure.slots.narrowbody : infrastructure.stands.narrowbody} 
                            cost={costs.standRent.narrowbody} 
-                           onBuy={(n, isShift) => buyItem('stands', 'narrowbody', n, isShift)}
+                           onBuy={(n, factor) => buyItem('stands', 'narrowbody', n, factor)}
                            disabled={hubAutoUpgrade} 
                          />
                          <InfaRow 
                            label="WB Gate Stand" 
                            count={hubAutoUpgrade ? infrastructure.slots.widebody : infrastructure.stands.widebody} 
                            cost={costs.standRent.widebody} 
-                           onBuy={(n, isShift) => buyItem('stands', 'widebody', n, isShift)}
+                           onBuy={(n, factor) => buyItem('stands', 'widebody', n, factor)}
                            disabled={hubAutoUpgrade} 
                          />
                       </div>
@@ -418,9 +419,9 @@ export function AirportDetailView({
                       </div>
                     </div>
                     <div className="grid grid-cols-1 gap-2">
-                       <InfaRow label="Standard Desk" count={infrastructure.desks.normal} disableRemove={deskSellLimit(infrastructure, 'normal') === 0} cost={costs.deskRent.normal.now} onBuy={(n, isShift) => buyItem('desks', 'normal', n, isShift)} info={deskInfo('normal')} />
+                       <InfaRow label="Standard Desk" count={infrastructure.desks.normal} disableRemove={deskSellLimit(infrastructure, 'normal') === 0} cost={costs.deskRent.normal.now} onBuy={(n, factor) => buyItem('desks', 'normal', n, factor)} info={deskInfo('normal')} />
                        {avail.selfCheckIn && (
-                         <InfaRow label="Self-Check-In" count={infrastructure.desks.self} disableRemove={deskSellLimit(infrastructure, 'self') === 0} cost={costs.deskRent.self.now} onBuy={(n, isShift) => buyItem('desks', 'self', n, isShift)} info={deskInfo('self')} />
+                         <InfaRow label="Self-Check-In" count={infrastructure.desks.self} disableRemove={deskSellLimit(infrastructure, 'self') === 0} cost={costs.deskRent.self.now} onBuy={(n, factor) => buyItem('desks', 'self', n, factor)} info={deskInfo('self')} />
                        )}
                     </div>
                     <div className="mt-2 text-2xs text-muted space-y-1">
@@ -714,7 +715,7 @@ function SectionLabel({ icon, label }: { icon: React.ReactNode, label: string })
   );
 }
 
-function InfaRow({ label, count, used = 0, cost, purchaseCost, onBuy, disabled, disableRemove, info, showUtilBar = false }: { label: string, count: number, used?: number, cost: number, purchaseCost?: number, onBuy: (n: number, isShift: boolean) => void, disabled?: boolean, disableRemove?: boolean, info?: string, showUtilBar?: boolean }) {
+function InfaRow({ label, count, used = 0, cost, purchaseCost, onBuy, disabled, disableRemove, info, showUtilBar = false }: { label: string, count: number, used?: number, cost: number, purchaseCost?: number, onBuy: (n: number, factor: number) => void, disabled?: boolean, disableRemove?: boolean, info?: string, showUtilBar?: boolean }) {
   const utilPercent = count > 0 ? Math.round((used / count) * 100) : 0;
   return (
     <div className={`p-3 border transition-colors flex flex-col gap-2 ${disabled ? 'bg-surface border-line opacity-50' : 'bg-surface border-line hover:border-rule'}`}>
@@ -740,17 +741,17 @@ function InfaRow({ label, count, used = 0, cost, purchaseCost, onBuy, disabled, 
             <div className="text-2xs text-muted uppercase mb-0.5">Stock</div>
             <div className="text-lg font-semibold text-ink">{count}</div>
           </div>
-          <div className="flex gap-1" title={count > 0 && used > 0 ? `Cannot sell below current flight schedule use of ${used} slots.` : "Shift-Click to add or remove 10 units at once."}>
+          <div className="flex gap-1" title={count > 0 && used > 0 ? `Cannot sell below current flight schedule use of ${used} slots.` : BULK_CLICK_HINT}>
             <button 
               disabled={disabled || disableRemove || count <= 0 || (showUtilBar && count <= used)} 
-              onClick={(e) => onBuy(-1, e.shiftKey)}
+              onClick={(e) => onBuy(-1, bulkClickFactor(e))}
               className="w-10 h-10 flex items-center justify-center bg-ground/40 border border-line hover:border-accent disabled:opacity-30 transition-all text-ink"
             >
               <Minus size={14} />
             </button>
             <button 
               disabled={disabled} 
-              onClick={(e) => onBuy(1, e.shiftKey)}
+              onClick={(e) => onBuy(1, bulkClickFactor(e))}
               className="w-10 h-10 flex items-center justify-center bg-accent text-on-accent font-semibold hover:bg-ink transition-all"
             >
               <Plus size={14} />

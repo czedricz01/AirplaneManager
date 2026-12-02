@@ -1,3 +1,4 @@
+import { bulkClickFactor } from '../lib/bulkClick';
 import { clickOnKey } from '../lib/a11y';
 import React, { useState, useMemo, useEffect, useDeferredValue, useRef } from 'react';
 import { Plane, ChevronRight, Map as MapIcon, Search, Plus, Minus, Check, ChevronDown, ChevronUp, Save, FolderOpen, AlertTriangle, Eye, EyeOff, SlidersHorizontal, RotateCcw } from 'lucide-react';
@@ -221,7 +222,7 @@ interface Props {
   model?: PlannerModel | null;
 }
 
-function InfaRowSmall({ label, count, used, cost, costSuffix = '/wk', onBuy, disabled, disableRemove }: { label: string, count: number, used?: number, cost: number, costSuffix?: string, onBuy: (n: number, isShift: boolean) => void, disabled?: boolean, disableRemove?: boolean }) {
+function InfaRowSmall({ label, count, used, cost, costSuffix = '/wk', onBuy, disabled, disableRemove }: { label: string, count: number, used?: number, cost: number, costSuffix?: string, onBuy: (n: number, factor: number) => void, disabled?: boolean, disableRemove?: boolean }) {
   return (
     <div className={`py-1.5 px-2 border transition-colors flex items-center justify-between ${disabled ? 'bg-surface border-line opacity-50' : 'bg-surface border-line hover:border-rule'}`}>
       <div className="flex flex-col w-24 shrink-0">
@@ -242,7 +243,7 @@ function InfaRowSmall({ label, count, used, cost, costSuffix = '/wk', onBuy, dis
         <div className="flex gap-0.5 ml-1">
           <button
             disabled={disableRemove || disabled || count <= 0 || (used !== undefined && count - used <= 0)}
-            onClick={(e) => onBuy(-1, e.shiftKey)}
+            onClick={(e) => onBuy(-1, bulkClickFactor(e))}
             aria-label={`Sell one ${label} slot`}
             className="w-5 h-5 flex items-center justify-center bg-ground/40 border border-line hover:border-accent disabled:opacity-0 transition-all text-muted hover:text-ink text-2xs"
           >
@@ -250,7 +251,7 @@ function InfaRowSmall({ label, count, used, cost, costSuffix = '/wk', onBuy, dis
           </button>
           <button 
             disabled={disabled}
-            onClick={(e) => onBuy(1, e.shiftKey)}
+            onClick={(e) => onBuy(1, bulkClickFactor(e))}
             aria-label={`Buy one ${label} slot`}
             className="w-5 h-5 flex items-center justify-center bg-accent text-on-accent font-semibold hover:bg-ink transition-all text-2xs"
           >
@@ -1372,7 +1373,7 @@ function RoutePlannerInner({
         </div>
         <div className="space-y-2">
           {slotKinds.map(k => (
-            <InfaRowSmall key={k} label={label[k]} count={infra.slots?.[k] || 0} used={getUsedWeeklySlots(a.id, k)} cost={slotBuyPrice(k, pricing, a.id)} costSuffix=" one-off" onBuy={(n, shift) => handleUpdateInfra(a.id, 'slots', k, n, shift)} />
+            <InfaRowSmall key={k} label={label[k]} count={infra.slots?.[k] || 0} used={getUsedWeeklySlots(a.id, k)} cost={slotBuyPrice(k, pricing, a.id)} costSuffix=" one-off" onBuy={(n, factor) => handleUpdateInfra(a.id, 'slots', k, n, factor)} />
           ))}
         </div>
 
@@ -1391,7 +1392,7 @@ function RoutePlannerInner({
         </div>
         <div className="space-y-2">
           {avail.stands && standKinds.map(k => (
-            <InfaRowSmall key={k} label={label[k]} count={infra.stands?.[k] || 0} cost={costs?.standRent[k] ?? 0} disabled={tier >= 2} onBuy={(n, shift) => handleUpdateInfra(a.id, 'stands', k, n, shift)} />
+            <InfaRowSmall key={k} label={label[k]} count={infra.stands?.[k] || 0} cost={costs?.standRent[k] ?? 0} disabled={tier >= 2} onBuy={(n, factor) => handleUpdateInfra(a.id, 'stands', k, n, factor)} />
           ))}
         </div>
 
@@ -1401,8 +1402,8 @@ function RoutePlannerInner({
           </div>
         </div>
         <div className="space-y-2">
-          <InfaRowSmall label="Normal Desk" count={infra.desks?.normal || 0} disableRemove={deskSellLimit(infra, 'normal') === 0} cost={costs?.deskRent.normal.now ?? 0} onBuy={(n, shift) => handleUpdateInfra(a.id, 'desks', 'normal', n, shift)} />
-          {avail.selfCheckIn && <InfaRowSmall label="Self-Check" count={infra.desks?.self || 0} disableRemove={deskSellLimit(infra, 'self') === 0} cost={costs?.deskRent.self.now ?? 0} onBuy={(n, shift) => handleUpdateInfra(a.id, 'desks', 'self', n, shift)} />}
+          <InfaRowSmall label="Normal Desk" count={infra.desks?.normal || 0} disableRemove={deskSellLimit(infra, 'normal') === 0} cost={costs?.deskRent.normal.now ?? 0} onBuy={(n, factor) => handleUpdateInfra(a.id, 'desks', 'normal', n, factor)} />
+          {avail.selfCheckIn && <InfaRowSmall label="Self-Check" count={infra.desks?.self || 0} disableRemove={deskSellLimit(infra, 'self') === 0} cost={costs?.deskRent.self.now ?? 0} onBuy={(n, factor) => handleUpdateInfra(a.id, 'desks', 'self', n, factor)} />}
         </div>
         {desks && (
           <div className="mt-2 text-2xs text-muted space-y-1">
@@ -1420,8 +1421,8 @@ function RoutePlannerInner({
     );
   };
 
-  const handleUpdateInfra = (airportId: string, type: 'slots' | 'stands' | 'desks', subType: string, baseAmount: number, isShift?: boolean) => {
-     let requestedAmount = isShift ? baseAmount * 10 : baseAmount;
+  const handleUpdateInfra = (airportId: string, type: 'slots' | 'stands' | 'desks', subType: string, baseAmount: number, factor = 1) => {
+     let requestedAmount = baseAmount * factor;
      const mgt = airportManagement || {};
 
      const level = mgt[airportId]?.level || 0;
