@@ -212,6 +212,32 @@ export function departingSeatsAt(
   return total;
 }
 
+/**
+ * Sitze aller eigenen Abflüge je Woche für jeden Flughafen auf einmal (dieselbe Rechnung wie `departingSeatsAt`,
+ * aber ein Durchlauf statt einer je Flughafen). Für die Übersicht aller Flughäfen.
+ */
+export function departingSeatsByAirport(
+  routes: readonly DeskRoute[],
+  fleet: readonly OwnedAircraft[],
+  catalog: readonly Aircraft[] = aircraftList,
+): Map<string, number> {
+  const seatsOf = new Map<string, number>();
+  for (const plane of fleet) {
+    const seats = aircraftState(plane, catalog).seats;
+    seatsOf.set(plane.registration, CABIN_CLASSES.reduce((s, c) => s + (seats[c] ?? 0), 0));
+  }
+  const result = new Map<string, number>();
+  for (const r of routes) {
+    const seats = seatsOf.get(r.aircraft);
+    if (seats === undefined) continue;
+    const share = (seats * departuresPerWeek(r)) / 2;
+    result.set(r.origin, (result.get(r.origin) ?? 0) + share);
+    // Eine Strecke von A nach A zählt wie in `departingSeatsAt` nur einmal.
+    if (r.destination !== r.origin) result.set(r.destination, (result.get(r.destination) ?? 0) + share);
+  }
+  return result;
+}
+
 /** Schalter an einem Flughafen und was sie für die Satisfaction bedeuten. */
 export interface DeskState {
   /** Sitze aller eigenen Abflüge je Woche (`departingSeatsAt`). */

@@ -12,12 +12,14 @@ import { ViewHeader } from './ui/ViewHeader';
 import { TableScrollContainer, Table, Thead, Th, Td } from './ui/Table';
 import { Button } from './ui/Button';
 import { Modal } from './ui/Modal';
-import { slotCapacity, type AirportPricing } from '../lib/modelAirport';
+import { slotCapacity, departingSeatsByAirport, deskState, NO_INFRASTRUCTURE, type AirportPricing } from '../lib/modelAirport';
+import type { OwnedAircraft } from './MyFleetView';
+import { holdingState } from '../lib/modelBridge';
 import { formatCurrency, formatNumber } from '../lib/format';
 import { planUnusedSlotSale, type SlotSalePlan } from '../lib/slotClearance';
 import type { SimulatedRoute } from '../lib/gameTypes';
 
-type SortField = 'id' | 'name' | 'business' | 'tourism' | 'level' | 'maxIcaoCode';
+type SortField = 'id' | 'name' | 'business' | 'tourism' | 'level' | 'maxIcaoCode' | 'deskLoad';
 type SortDir = 'asc' | 'desc';
 
 interface Props {
@@ -30,7 +32,7 @@ interface Props {
   airportLock?: (airport: Airport) => string | null;
   /** For "Sell unused slots": the timetable decides which slots are in use. Without `onSellSlots` no button. */
   routes?: readonly SimulatedRoute[];
-  fleet?: readonly { registration: string; class: string }[];
+  fleet?: readonly OwnedAircraft[];
   fullPricing?: AirportPricing;
   /** Stores the airports after the sale and books the money. */
   onSellSlots?: (plan: SlotSalePlan) => void;
@@ -141,6 +143,19 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
     };
   }, []);
 
+  // Check-in desk load per airport (model 2.6.3), the same figure as in the airport detail view.
+  // Worked out once for all airports; 0 where you have no departures.
+  const deskLoads = useMemo(() => {
+    const seats = departingSeatsByAirport(routes ?? [], fleet ?? []);
+    const loads = new Map<string, { seats: number; load: number }>();
+    for (const a of airports) {
+      const dep = seats.get(a.id) ?? 0;
+      const desks = holdingState(airportManagement[a.id] ?? NO_INFRASTRUCTURE).desks;
+      loads.set(a.id, { seats: dep, load: deskState(desks, dep).load });
+    }
+    return loads;
+  }, [routes, fleet, airportManagement]);
+
   const filteredAndSortedAirports = useMemo(() => {
     let result = airports;
     
@@ -169,6 +184,10 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
       } else if (sortField === 'tourism') {
          valA = getAirportStats(a, currentYear).tourism;
          valB = getAirportStats(b, currentYear).tourism;
+      } else if (sortField === 'deskLoad') {
+         // No desk but departures = Infinity: overloaded, so it sorts to the top when descending.
+         valA = deskLoads.get(a.id)?.load ?? 0;
+         valB = deskLoads.get(b.id)?.load ?? 0;
       }
 
       if (valA < valB) return sortDir === 'asc' ? -1 : 1;
@@ -176,7 +195,7 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
       return 0;
     });
     // icaoFilter was missing here, so choosing an ICAO class changed nothing.
-  }, [search, icaoFilter, sortField, sortDir, currentYear]);
+  }, [search, icaoFilter, sortField, sortDir, currentYear, deskLoads]);
 
   // A narrower result keeps the old scroll offset otherwise, and the window of
   // rendered rows then starts past the end of the list: an empty table.
@@ -255,19 +274,20 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
             <Th className="w-16 rail:w-auto" sortable onClick={() => toggleSort('level')}>Level {getSortIcon('level')}</Th>
             <Th className="hidden rail:table-cell" sortable onClick={() => toggleSort('maxIcaoCode')}>ICAO {getSortIcon('maxIcaoCode')}</Th>
             <Th className="hidden rail:table-cell" sortable={false}>Slots free / total</Th>
+            <Th className="hidden rail:table-cell" sortable onClick={() => toggleSort('deskLoad')}>Check-in load {getSortIcon('deskLoad')}</Th>
             <Th className="w-14 rail:w-auto" sortable onClick={() => toggleSort('business')}><span className="rail:hidden">Bus.</span><span className="hidden rail:inline">Business (k pax/yr)</span> {getSortIcon('business')}</Th>
             <Th className="w-14 rail:w-auto" sortable onClick={() => toggleSort('tourism')}><span className="rail:hidden">Tour.</span><span className="hidden rail:inline">Tourism (k pax/yr)</span> {getSortIcon('tourism')}</Th>
           </Thead>
           <tbody>
             {filteredAndSortedAirports.length === 0 ? (
               <tr>
-                 <td colSpan={7} className="text-center py-16 text-muted uppercase tracking-label">
+                 <td colSpan={8} className="text-center py-16 text-muted uppercase tracking-label">
                    No airports match your search.
                  </td>
                </tr>
             ) : (
               <>
-              {padTop > 0 && <tr style={{ height: padTop }} aria-hidden="true"><td colSpan={7} /></tr>}
+              {padTop > 0 && <tr style={{ height: padTop }} aria-hidden="true"><td colSpan={8} /></tr>}
               {visibleRows.map((airport, idx) => {
                 const stats = getAirportStats(airport, currentYear);
                 const businessDemand = stats.business;
@@ -275,6 +295,8 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
                 // One pool per airport for every airline (model 5.10, E50): your slots and the rivals' bought slots.
                 const slots = slotCapacity(airport.id, airport.level, airportManagement[airport.id], pricing);
                 const lock = airportLock?.(airport) ?? null;
+                const desk = deskLoads.get(airport.id);
+                const deskLoadPct = (desk?.load ?? 0) * 100;
 
                 return (
                   <tr
@@ -293,12 +315,15 @@ function AirportsViewImpl({ currentYear, onSelectAirport, airportManagement, pri
                     </Td>
                     <Td className="hidden rail:table-cell text-xs font-mono">{airport.maxIcaoCode}</Td>
                     <Td className="hidden rail:table-cell text-xs font-mono">{slots.free} <span className="text-muted">/</span> {slots.total}</Td>
+                    <Td className={`hidden rail:table-cell text-xs font-mono ${deskLoadPct > 100 ? 'text-bad' : ''}`}>
+                      {desk && desk.seats > 0 ? (Number.isFinite(deskLoadPct) ? `${formatNumber(deskLoadPct, 0)}%` : 'no desk') : '–'}
+                    </Td>
                     <Td className="text-xs font-mono">{formatNumber(businessDemand)}</Td>
                     <Td className="text-xs font-mono">{formatNumber(tourismDemand)}</Td>
                   </tr>
                 );
               })}
-              {padBottom > 0 && <tr style={{ height: padBottom }} aria-hidden="true"><td colSpan={7} /></tr>}
+              {padBottom > 0 && <tr style={{ height: padBottom }} aria-hidden="true"><td colSpan={8} /></tr>}
               </>
             )}
           </tbody>
