@@ -1,0 +1,152 @@
+{
+  "quelle": {
+    "datei": "3fce063f-airplanemanager-hart-neu-2026-12-02.json",
+    "exportiert": "2026-12-02T08:04:42.838Z",
+    "saveVersion": 9
+  },
+  "einstellungen": {
+    "schwierigkeit": "Hard",
+    "ki_schwierigkeit": "Hard",
+    "ki_anzahl": 24,
+    "startkapital": "$100M",
+    "modus": "normal",
+    "drehkreuz": "BER",
+    "startmonat": "1980-01",
+    "aktueller_monat": "1989-05",
+    "gespielte_monate": 112
+  },
+  "spieler": {
+    "kasse": 14616464.784,
+    "ruf": 78.525,
+    "rang": 7,
+    "flugzeuge": 50,
+    "strecken": 145,
+    "flughaefen_verwaltet": 97,
+    "forschung_fertig": 34,
+    "meilensteine": 18,
+    "karriere_fluggaeste": 65685131.843,
+    "gewinnserie_monate": 110,
+    "gewinn_12m": 823418541.031,
+    "erloes_12m": 4066627289.201,
+    "marge_12m": 0.202,
+    "flottenwert": 2364429721.373,
+    "jahresziel": {
+      "tag": "stretch",
+      "kind": "profit",
+      "year": 1989,
+      "reward": 36537173.14971771,
+      "target": 985000000,
+      "penalty": 18268586.574858855
+    },
+    "kennzahlen_letzter_monat": {
+      "gewinn": 74712471.527,
+      "marktanteil": 0.428,
+      "umsteiger": 152638.087
+    }
+  },
+  "ki": {
+    "anzahl": 24,
+    "gewinn_12m": {
+      "min": 26138359.329,
+      "median": 765058097.773,
+      "max": 1261421603.233
+    },
+    "marge_12m": {
+      "min": 0.13,
+      "median": 0.311,
+      "max": 0.366
+    },
+    "gewinn_12m_je_persoenlichkeit": {
+      "optimizer": {
+        "n": 4,
+        "mittel": 680308516.928
+      },
+      "flag": {
+        "n": 10,
+        "mittel": 894704230.254
+      },
+      "expansionist": {
+        "n": 5,
+        "mittel": 570599109.478
+      },
+      "lcc": {
+        "n": 2,
+        "mittel": 410460765.77
+      },
+      "boutique": {
+        "n": 3,
+        "mittel": 850966504.787
+      }
+    },
+    "spieler_gewinn_gegen_ki_median": 1.076
+  },
+  "forschung": [
+    "eff-1",
+    "class-regional",
+    "sat-1",
+    "sat-2",
+    "class-narrowbody",
+    "slots",
+    "fuel-1",
+    "yield-1",
+    "fees-1",
+    "eff-2",
+    "catering-1",
+    "maint-1",
+    "sat-3",
+    "eff-3",
+    "maint-2",
+    "crew-1",
+    "class-widebody",
+    "fees-2",
+    "fuel-2",
+    "alliance",
+    "eff-4",
+    "sat-4",
+    "yield-2",
+    "maint-3",
+    "cabin",
+    "class-jumbo",
+    "academy",
+    "crew-2",
+    "wear-1",
+    "catering-2",
+    "eff-5",
+    "resale-1",
+    "crew-3",
+    "wear-2"
+  ],
+  "zufallsereignisse": [
+    {
+      "titel": "Wanderlust Marketing Campaign",
+      "ab": "1984-12",
+      "monate": 4,
+      "nachfrage": 1.105,
+      "treibstoff": 1
+    },
+    {
+      "titel": "Regional Airspace Closure",
+      "ab": "1988-08",
+      "monate": 4,
+      "nachfrage": 0.747,
+      "treibstoff": 1
+    },
+    {
+      "titel": "Summer Vacation Surge",
+      "ab": "1989-01",
+      "monate": 3,
+      "nachfrage": 1.112,
+      "treibstoff": 1
+    },
+    {
+      "titel": "Regional Tourism Boom",
+      "ab": "1989-03",
+      "monate": 4,
+      "nachfrage": 1.195,
+      "treibstoff": 1
+    }
+  ],
+  "entscheidungen": {
+    "1979 Energy Crisis@229": "ride"
+  }
+}
