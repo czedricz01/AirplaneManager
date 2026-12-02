@@ -214,7 +214,7 @@ describe('Balance-Skript: Abschnitte 6 und 8 (3.9c)', () => {
 
   it('runRankCase: Monatsergebnis = Fluggäste der Schwelle × Ergebnis je Fluggast', () => {
     const r = runRankCase(RANK_CASES[0]);
-    assert.ok(r.projects.length === 1 && r.projects[0].id === 'class-regional');
+    assert.ok(r.projects.length === 1 && r.projects[0].id === 'class-small-narrowbody');
     assert.ok(Math.abs(r.monthlyResult - 8000 * r.resultPerPax) < 1e-6);
     assert.ok(r.monthsToPay > 0 && Number.isFinite(r.monthsToPay));
   });

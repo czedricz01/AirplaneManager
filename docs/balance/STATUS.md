@@ -2,6 +2,7 @@
 
 Stand: 01.12.2026 · **Balance-Phase begonnen** (E144). Neubau abgeschlossen, Archiv in `docs/neubau/`. Noch kein
 Balance-Paket bearbeitet. Nächstes Paket: **B1** (Referenzmessung).
+02.12.2026: Flugzeugklassen neu geschnitten (E146, `berichte/2026-12-02-flugzeugklassen.md`); B1 muss das mitmessen.
 
 ## 1. Soll-Bild
 

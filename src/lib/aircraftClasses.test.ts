@@ -13,7 +13,7 @@ import { researchProject, startingResearch } from '../model/progress';
 test('an aircraft belongs to the class its size and speed give (model sizeClassOf)', () => {
   assert.equal(classOfAircraft({ class: 'Regional', capacity: 50 }), 'commuter');
   assert.equal(classOfAircraft({ class: 'Regional', capacity: 78 }), 'regional');
-  assert.equal(classOfAircraft({ class: 'Narrowbody', capacity: 110 }), 'regional', 'a small jet is a regional aircraft');
+  assert.equal(classOfAircraft({ class: 'Narrowbody', capacity: 110 }), 'smallNarrowbody', 'a small jet is a small narrowbody');
   assert.equal(classOfAircraft({ class: 'Narrowbody', capacity: 186 }), 'narrowbody');
   assert.equal(classOfAircraft({ class: 'Widebody', capacity: 315 }), 'widebody');
   assert.equal(classOfAircraft({ class: 'Widebody', capacity: 660 }), 'jumbo');
@@ -31,22 +31,22 @@ test('the game starts with turboprop commuters to fly', () => {
   assert.ok(atStart.length >= 2);
 });
 
-test('every class but the first is opened by the model class project', () => {
-  assert.equal(AIRCRAFT_CLASSES[0].projectId, null);
-  for (const c of AIRCRAFT_CLASSES.slice(1)) {
+test('every class but the first two is opened by the model class project', () => {
+  assert.deepEqual(AIRCRAFT_CLASSES.slice(0, 2).map(c => c.projectId), [null, null]);
+  for (const c of AIRCRAFT_CLASSES.slice(2)) {
     const project = researchProject(c.projectId!);
     assert.equal(project.kind, 'class');
     assert.equal(project.opens, c.id);
   }
-  assert.equal(Object.keys(CLASS_RESEARCH).length, AIRCRAFT_CLASSES.length - 1);
+  assert.equal(Object.keys(CLASS_RESEARCH).length, AIRCRAFT_CLASSES.length - 2);
 });
 
 test('only the developed classes and those of the fleet are open, all of them in Free Mode', () => {
-  assert.deepEqual([...openClasses([])], ['commuter']);
-  assert.deepEqual([...openClasses(['class-regional'])].sort(), ['commuter', 'regional']);
+  assert.deepEqual([...openClasses([])], ['commuter', 'regional']);
+  assert.deepEqual([...openClasses(['class-small-narrowbody'])].sort(), ['commuter', 'regional', 'smallNarrowbody']);
   assert.equal(openClasses([], [], 'free').size, ALL_CLASS_IDS.length);
-  assert.deepEqual([...openClasses(['unknown'])], ['commuter']);
-  assert.deepEqual([...openClasses([], [{ class: 'Widebody', capacity: 300 }])].sort(), ['commuter', 'widebody']);
+  assert.deepEqual([...openClasses(['unknown'])], ['commuter', 'regional']);
+  assert.deepEqual([...openClasses([], [{ class: 'Widebody', capacity: 300 }])].sort(), ['commuter', 'regional', 'widebody']);
 });
 
 test('the classes of a fleet', () => {

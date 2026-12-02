@@ -20,8 +20,8 @@ test('the texts of a blocker follow the model check (6.9)', () => {
   const text = (state: ResearchState, id: string, rank: number, cash: number) =>
     researchBlockerText(researchStartBlocker(state, id, rank, cash, month), id, rank, researchPrice(id, month));
   assert.match(text(EMPTY_RESEARCH, 'class-narrowbody', 0, 1e12) ?? '', /Appears at the rank Regional Airline/);
-  assert.match(text(EMPTY_RESEARCH, 'class-narrowbody', 2, 1e12) ?? '', /Needs "Regional aircraft class" first/);
-  const afterRegional = { done: ['class-regional'], active: [] };
+  assert.match(text(EMPTY_RESEARCH, 'class-narrowbody', 2, 1e12) ?? '', /Needs "Small narrowbody aircraft class" first/);
+  const afterRegional = { done: ['class-small-narrowbody'], active: [] };
   assert.match(text(afterRegional, 'class-narrowbody', 2, 1) ?? '', /Costs \$[\d,]+; the airline has less/);
   assert.equal(text(afterRegional, 'class-narrowbody', 2, 1e12), null);
   const busy = { done: [], active: [{ id: 'eff-1', startMonth: 0 }, { id: 'sat-1', startMonth: 0 }] };
@@ -38,8 +38,8 @@ test('the price is the model price with the cost index, not a yearly 4 %', () =>
 
 test('the projects a fleet needs include the classes before the one it flies', () => {
   assert.deepEqual(projectsForClasses(new Set(['commuter'])), []);
-  assert.deepEqual(projectsForClasses(new Set(['widebody'])).sort(), ['class-narrowbody', 'class-regional', 'class-widebody']);
-  assert.deepEqual(projectsForClasses(new Set(['supersonic'])).sort(), ['class-narrowbody', 'class-regional', 'class-supersonic', 'class-widebody'], 'Supersonic needs Wide-body (E41)');
+  assert.deepEqual(projectsForClasses(new Set(['widebody'])).sort(), ['class-narrowbody', 'class-small-narrowbody', 'class-widebody']);
+  assert.deepEqual(projectsForClasses(new Set(['supersonic'])).sort(), ['class-narrowbody', 'class-small-narrowbody', 'class-supersonic', 'class-widebody'], 'Supersonic needs Wide-body (E41)');
 });
 
 test('the saved state is cleaned', () => {

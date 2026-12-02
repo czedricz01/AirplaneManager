@@ -6,7 +6,6 @@
  * the screen. The seat and speed limits in the texts come from the model's constants.
  */
 import {
-  CLASS_RESEARCH,
   COMMUTER_MAX_SEATS,
   JUMBO_MIN_SEATS,
   REGIONAL_JET_MAX_SEATS,
@@ -14,7 +13,7 @@ import {
   SUPERSONIC_MIN_KMH,
   type SizeClass,
 } from '../model/constants';
-import { openSizeClasses, sizeClassOf, type GameMode } from '../model/progress';
+import { classResearchOf, openSizeClasses, sizeClassOf, type GameMode } from '../model/progress';
 
 export type AircraftClassId = SizeClass;
 
@@ -22,13 +21,14 @@ export interface AircraftClassDef {
   id: AircraftClassId;
   title: string;
   detail: string;
-  /** The development project that opens the class; null for the class open from the start. */
+  /** The development project that opens the class; null for the classes open from the start. */
   projectId: string | null;
 }
 
 const TITLES: Readonly<Record<SizeClass, string>> = {
   commuter: 'Commuter aircraft',
   regional: 'Regional aircraft',
+  smallNarrowbody: 'Small narrowbody aircraft',
   narrowbody: 'Narrowbody aircraft',
   widebody: 'Wide-body aircraft',
   jumbo: 'Jumbo aircraft',
@@ -37,7 +37,8 @@ const TITLES: Readonly<Record<SizeClass, string>> = {
 
 const DETAILS: Readonly<Record<SizeClass, string>> = {
   commuter: `Regional aircraft up to ${COMMUTER_MAX_SEATS} seats`,
-  regional: `Regional aircraft over ${COMMUTER_MAX_SEATS} seats and small jets up to ${REGIONAL_JET_MAX_SEATS} seats`,
+  regional: `Regional aircraft over ${COMMUTER_MAX_SEATS} seats`,
+  smallNarrowbody: `Single-aisle jets up to ${REGIONAL_JET_MAX_SEATS} seats`,
   narrowbody: `Single-aisle jets over ${REGIONAL_JET_MAX_SEATS} seats`,
   widebody: `Twin-aisle jets up to ${JUMBO_MIN_SEATS} seats`,
   jumbo: `Twin-aisle jets over ${JUMBO_MIN_SEATS} seats`,
@@ -48,7 +49,7 @@ export const AIRCRAFT_CLASSES: readonly AircraftClassDef[] = SIZE_CLASSES.map((i
   id,
   title: TITLES[id],
   detail: DETAILS[id],
-  projectId: id === 'commuter' ? null : CLASS_RESEARCH[id].id,
+  projectId: classResearchOf(id)?.id ?? null,
 }));
 
 export const ALL_CLASS_IDS: readonly AircraftClassId[] = SIZE_CLASSES;

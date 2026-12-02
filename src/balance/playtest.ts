@@ -469,7 +469,7 @@ export function play(s: PlaySettings, onYear?: (year: number, cash: number, game
 
     // --- 4. Forschung im Normal Mode: nächste Klasse entwickeln, wenn es leicht geht.
     if (g.career.mode === 'normal') {
-      for (const id of ['class-regional', 'class-narrowbody', 'class-widebody', 'class-jumbo']) {
+      for (const id of ['class-small-narrowbody', 'class-narrowbody', 'class-widebody', 'class-jumbo']) {
         if (g.career.research.done.includes(id)) continue;
         const blocker = researchStartBlocker(g.career.research, id, rankOf(g), g.capital, g.month);
         if (blocker === null && researchPrice(id, g.month) < g.capital * 0.3) {

@@ -423,24 +423,24 @@ export interface SizeClassInput {
 
 /**
  * Flugzeugklasse wie im Alt-Code (`src/lib/aircraftClasses.ts:48-58`): über 1 000 km/h Überschall; Widebody über
- * 500 Sitze Jumbo, sonst Widebody; Narrowbody bis 130 Sitze Regional, sonst Narrowbody; übrige bis 60 Sitze
+ * 500 Sitze Jumbo, sonst Widebody; Narrowbody bis 130 Sitze Small narrowbody, sonst Narrowbody; übrige bis 60 Sitze
  * Commuter, sonst Regional. SPEZIFIKATION 6.8.
  */
 export function sizeClassOf(aircraft: SizeClassInput): SizeClass {
   if (aircraft.cruiseSpeed > SUPERSONIC_MIN_KMH) return 'supersonic';
   const kind = aircraft.class.toLowerCase();
   if (kind === 'widebody') return aircraft.capacity > JUMBO_MIN_SEATS ? 'jumbo' : 'widebody';
-  if (kind === 'narrowbody') return aircraft.capacity <= REGIONAL_JET_MAX_SEATS ? 'regional' : 'narrowbody';
+  if (kind === 'narrowbody') return aircraft.capacity <= REGIONAL_JET_MAX_SEATS ? 'smallNarrowbody' : 'narrowbody';
   return aircraft.capacity <= COMMUTER_MAX_SEATS ? 'commuter' : 'regional';
 }
 
-/** Forschungs-Projekt einer Klasse; Commuter hat keines (`null`). SPEZIFIKATION 6.8. */
+/** Forschungs-Projekt einer Klasse; Commuter und Regional haben keines (`null`, offen von Anfang an). SPEZIFIKATION 6.8. */
 export function classResearchOf(sizeClass: SizeClass): ClassResearch | null {
-  return sizeClass === 'commuter' ? null : CLASS_RESEARCH[sizeClass];
+  return sizeClass === 'commuter' || sizeClass === 'regional' ? null : CLASS_RESEARCH[sizeClass];
 }
 
 /**
- * Offene Klassen: Commuter, Klassen mit fertiger Forschung, Klassen der eigenen Flotte; im Free Mode alle.
+ * Offene Klassen: Commuter, Regional, Klassen mit fertiger Forschung, Klassen der eigenen Flotte; im Free Mode alle.
  * SPEZIFIKATION 6.8.
  *
  * @param doneResearchIds Ids der fertigen Forschungen.
@@ -711,7 +711,8 @@ const COST_TEXT: Readonly<Record<CostResearchKind, string>> = {
 
 const CLASS_TEXT: Readonly<Record<SizeClass, string>> = {
   commuter: `Commuter aircraft up to ${COMMUTER_MAX_SEATS} seats`,
-  regional: `regional aircraft over ${COMMUTER_MAX_SEATS} seats and jets up to ${REGIONAL_JET_MAX_SEATS} seats`,
+  regional: `regional aircraft over ${COMMUTER_MAX_SEATS} seats`,
+  smallNarrowbody: `single-aisle jets up to ${REGIONAL_JET_MAX_SEATS} seats`,
   narrowbody: `single-aisle jets over ${REGIONAL_JET_MAX_SEATS} seats`,
   widebody: `twin-aisle jets up to ${JUMBO_MIN_SEATS} seats`,
   jumbo: `twin-aisle jets over ${JUMBO_MIN_SEATS} seats`,

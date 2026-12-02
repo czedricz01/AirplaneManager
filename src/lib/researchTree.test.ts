@@ -23,7 +23,7 @@ test('one edge per prerequisite, always pointing to a later column', () => {
 });
 
 test('the aircraft classes form the top of the tree', () => {
-  assert.equal(at.get('class-regional')!.row, 0);
+  assert.equal(at.get('class-small-narrowbody')!.row, 0);
   assert.equal(at.get('class-jumbo')!.row, 0);
   assert.equal(at.get('class-supersonic')!.row, 1);
 });
