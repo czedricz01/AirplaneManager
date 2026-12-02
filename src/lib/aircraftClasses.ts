@@ -8,7 +8,7 @@
 import {
   COMMUTER_MAX_SEATS,
   JUMBO_MIN_SEATS,
-  REGIONAL_JET_MAX_SEATS,
+  SMALL_NARROWBODY_MAX_SEATS,
   SIZE_CLASSES,
   SUPERSONIC_MIN_KMH,
   type SizeClass,
@@ -38,8 +38,8 @@ const TITLES: Readonly<Record<SizeClass, string>> = {
 const DETAILS: Readonly<Record<SizeClass, string>> = {
   commuter: `Regional aircraft up to ${COMMUTER_MAX_SEATS} seats`,
   regional: `Regional aircraft over ${COMMUTER_MAX_SEATS} seats`,
-  smallNarrowbody: `Single-aisle jets up to ${REGIONAL_JET_MAX_SEATS} seats`,
-  narrowbody: `Single-aisle jets over ${REGIONAL_JET_MAX_SEATS} seats`,
+  smallNarrowbody: `Single-aisle jets up to ${SMALL_NARROWBODY_MAX_SEATS} seats`,
+  narrowbody: `Single-aisle jets over ${SMALL_NARROWBODY_MAX_SEATS} seats`,
   widebody: `Twin-aisle jets up to ${JUMBO_MIN_SEATS} seats`,
   jumbo: `Twin-aisle jets over ${JUMBO_MIN_SEATS} seats`,
   supersonic: `Airliners faster than ${SUPERSONIC_MIN_KMH} km/h`,

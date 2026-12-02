@@ -50,7 +50,7 @@ import {
   RANK_AVERAGE_MONTHS,
   RANK_UNLOCKS,
   RANKS,
-  REGIONAL_JET_MAX_SEATS,
+  SMALL_NARROWBODY_MAX_SEATS,
   REPUTATION_DISPLAY_BAND,
   REPUTATION_NEUTRAL,
   REPUTATION_STEP,
@@ -430,7 +430,7 @@ export function sizeClassOf(aircraft: SizeClassInput): SizeClass {
   if (aircraft.cruiseSpeed > SUPERSONIC_MIN_KMH) return 'supersonic';
   const kind = aircraft.class.toLowerCase();
   if (kind === 'widebody') return aircraft.capacity > JUMBO_MIN_SEATS ? 'jumbo' : 'widebody';
-  if (kind === 'narrowbody') return aircraft.capacity <= REGIONAL_JET_MAX_SEATS ? 'smallNarrowbody' : 'narrowbody';
+  if (kind === 'narrowbody') return aircraft.capacity <= SMALL_NARROWBODY_MAX_SEATS ? 'smallNarrowbody' : 'narrowbody';
   return aircraft.capacity <= COMMUTER_MAX_SEATS ? 'commuter' : 'regional';
 }
 
@@ -712,8 +712,8 @@ const COST_TEXT: Readonly<Record<CostResearchKind, string>> = {
 const CLASS_TEXT: Readonly<Record<SizeClass, string>> = {
   commuter: `Commuter aircraft up to ${COMMUTER_MAX_SEATS} seats`,
   regional: `regional aircraft over ${COMMUTER_MAX_SEATS} seats`,
-  smallNarrowbody: `single-aisle jets up to ${REGIONAL_JET_MAX_SEATS} seats`,
-  narrowbody: `single-aisle jets over ${REGIONAL_JET_MAX_SEATS} seats`,
+  smallNarrowbody: `single-aisle jets up to ${SMALL_NARROWBODY_MAX_SEATS} seats`,
+  narrowbody: `single-aisle jets over ${SMALL_NARROWBODY_MAX_SEATS} seats`,
   widebody: `twin-aisle jets up to ${JUMBO_MIN_SEATS} seats`,
   jumbo: `twin-aisle jets over ${JUMBO_MIN_SEATS} seats`,
   supersonic: `airliners faster than ${SUPERSONIC_MIN_KMH} km/h`,
